@@ -12,10 +12,12 @@ import { textSize } from './textsize.js';
 const POSE_FOR = { working: ['type', 'left'], question: ['raise', 'open'], review: ['hold', 'happy'], stuck: ['slump', 'frown'], done: ['rest', 'happy'], cafeteria: ['sip', 'happy'], alumni: ['idle', 'normal'] };
 const IS_ELECTRON = /Electron\//.test(navigator.userAgent);
 // The project page on claude.ai, cut down to the project manager's own chat: no claude.ai sidebar, no
-// threads side panel (the office is where the threads are). Matched by role and label, not class names.
+// threads side panel (the office is where the threads are), no project title bar (our own slim header
+// above it has the name and a "···" menu). Matched by role and label, not class names.
 const BOSS_CSS = `
 aside[aria-label="Sidebar"], [role="separator"][aria-label="Resize sidebar"], button[aria-label*="idebar"],
-button[aria-label^="Toggle side panel"], .tiles-shell > :not(:first-child), .dframe-pane:not(.dframe-pane-primary) { display: none !important; }`;
+button[aria-label^="Toggle side panel"], .tiles-shell > :not(:first-child), .dframe-pane:not(.dframe-pane-primary),
+[role="toolbar"][aria-label="Page tools"], header:has(> [role="toolbar"][aria-label="Page tools"]), .epitaxy-titlebar { display: none !important; }`;
 
 const timeOf = (t) => (t ? new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '');
 function dayOf(t) {
@@ -241,16 +243,15 @@ export class Panel {
   renderHead(w) {
     const s = STATE[w.state] || STATE.working;
     const pose = POSE_FOR[w.state] || POSE_FOR.working;
-    // One slim bar, like claude.ai's: who, the thread, the model and its state; the rest is in "···".
+    // One slim bar, like claude.ai's: who, the thread and its state; the rest is in "···". The model is
+    // under the reply box.
     const live = w.live && w.live.alive && w.live.status === 'busy' ? ' · live' : '';
     const p = w.person;
-    const model = modelOf(w);
     this.set('head', `
       <img class="pav" src="${portraitUrl(lookFor(w), pose[0], pose[1])}" alt="" title="${p ? esc(p.name + (p.roleLabel ? ' · ' + p.roleLabel : '')) : ''}">
       <div class="pnt" title="${esc(w.title)}">${p ? `<b>${esc(p.name)}</b><span class="psep">-</span>` : ''}<span class="ptt">${esc(w.title)}</span></div>
       <button class="pdots" data-act="menu" title="More" aria-label="More" aria-haspopup="menu">···</button>
       <span class="pfill"></span>
-      ${model ? `<span class="pmodel" title="${esc(w.model || model)}">${esc(model)}</span>` : ''}
       <span class="pst ${w.state}" title="${esc(s.label)} · ${esc(ago(w.lastActivityAt))}${live}"><i></i>${esc(STATE_WORD[w.state] || s.short || s.label)}</span>
       ${this.isFocus() ? '' : '<button class="x" data-act="close" title="Close (Esc)">✕</button>'}`);
   }
@@ -567,7 +568,8 @@ export class Panel {
     const web = IS_ELECTRON && url
       ? `<webview class="bossweb" data-r="web" src="${url}" partition="${partition}" allowpopups></webview>`
       : `<div class="pbody"><div class="pane" data-r="boss"></div></div>`;
-    return `<div class="pgrip"></div><header class="ph" data-r="head"></header>${IS_ELECTRON && url ? `<div class="bossbar" data-r="bstats"></div>` : ''}${web}`;
+    // one slim header like a thread's (the counts are in the top bar; Hire, Edit look and the rest in "···")
+    return `<div class="pgrip"></div><header class="ph cl" data-r="head"></header><div class="pmenu" data-r="pmenu" hidden></div>${web}`;
   }
   // The project chat's page title carries the project's name: an unnamed project (one the Claude
   // app never showed on this PC, e.g. on the other account) takes it from there.
@@ -584,23 +586,18 @@ export class Panel {
 
   renderBoss(f) {
     const isProject = f.kind === 'project' && f.id !== 'chan_unknown'; // the catch-all floor has no boss
-    const c = f.counts || {};
     const pm = f.boss && f.boss.person;
+    const floorName = isProject || f.id === 'chan_unknown' ? f.name : 'Freelancers';
     const hiring = f.hiring && f.hiring.until > Date.now() ? `<span class="phire" title="Hired here: takes the next new thread on this floor">${esc(f.hiring.name)} is on the way</span>` : '';
-    this.set('head', `<img class="pav" src="${portraitUrl(bossLook(f.id, this.getPrefs(), (f.boss && f.boss.rank) || null), 'read', 'normal', '#3a2a26')}" alt="">
-      <div class="phx"><div class="pt">${esc(isProject || f.id === 'chan_unknown' ? f.name : 'Freelancers')}</div><div class="ps"><span class="pill boss">★ ${isProject ? 'Project manager' : 'No boss'}</span>${pm ? `<span title="${esc(pm.bio || '')}">${esc(pm.name)}</span>` : ''}<span>${f.active} on this floor</span>${hiring}</div></div>
-      ${this.isFocus() ? '' : '<button class="x" data-act="close" title="Close (Esc)">✕</button>'}
-      <div class="bacts">
-      ${isProject ? '<button class="btn sm primary" data-act="hire" title="Hire someone for a new thread on this floor">+ Hire</button>' : ''}
-      ${isProject ? '<button class="btn sm" data-act="bosslook" title="Make this boss look the way you want, so you know them at a glance">✎ Edit look</button>' : ''}
-      ${f.href ? `<a class="btn sm" href="${esc(f.href)}" title="Open this project in the Claude app">Open in Claude</a>` : ''}
-      </div>`);
-    const need = (c.question || 0) + (c.stuck || 0) + (c.review || 0);
-    const stats = `<span><b>${c.working || 0}</b> working</span><span><b>${need}</b> need you</span><span><b>${(c.cafeteria || 0) + (c.done || 0)}</b> on a break</span>`;
-    const bar = this.$('bstats');
-    if (bar) { this.set('bstats', stats); return; }
+    // One slim bar, like a thread's: the project manager's portrait and name; the project, its numbers,
+    // Hire, Edit look and Open in Claude are in "···".
+    this.set('head', `<img class="pav" src="${portraitUrl(bossLook(f.id, this.getPrefs(), (f.boss && f.boss.rank) || null), 'read', 'normal', '#3a2a26')}" alt="" title="${esc(floorName)}">
+      <div class="pnt" title="${esc(pm && pm.bio ? `${pm.name}: ${pm.bio}` : floorName)}"><b>${esc(pm ? pm.name : floorName)}</b><span class="ptt pdim">${isProject ? 'Project manager' : 'No boss'}</span></div>
+      <button class="pdots" data-act="menu" title="More: Hire, Edit look, Open in Claude" aria-label="More" aria-haspopup="menu">···</button>
+      <span class="pfill"></span>${hiring}
+      ${this.isFocus() ? '' : '<button class="x" data-act="close" title="Close (Esc)">✕</button>'}`);
     const el = this.$('boss');
-    if (!el) return;
+    if (!el) return; // the project chat itself (the desktop app's webview)
     const html = `
       <section class="needs boss"><div class="nh"><span>${isProject ? 'The boss is this project’s main chat' : f.id === 'chan_unknown' ? 'Threads from older projects' : 'Sessions you started yourself, outside any project'}</span></div>
         <div class="nw">${f.id === 'chan_unknown'
@@ -609,10 +606,21 @@ export class Panel {
           ? (IS_ELECTRON || !f.href ? 'This project has no chat address yet.' : 'The project chat opens right here in the Pixel HQ desktop app. In a browser, open it in the Claude app:')
           : 'Each one is its own thread in the Claude app. Click anyone to read their thread.'}</div>
         ${isProject && f.href ? `<a class="btn primary" href="${esc(f.href)}">Open ${esc(f.name)} in Claude</a>` : ''}</section>
-      <div class="bstats">${stats}</div>
       ${this.sessionList(f)}
       ${isProject && !f.named && f.id !== 'chan_unknown' ? `<section class="rename"><label>Name this project<input id="pName" value="${esc(f.name)}" maxlength="80"></label><button class="btn" data-act="rename">Save</button><div class="hint">The Claude app hasn't shown this project's name on this PC yet. Open the project there once and the real name appears here by itself.</div></section>` : ''}`;
     if (el._html !== html && !el.contains(document.activeElement)) { el.innerHTML = html; el._html = html; }
+  }
+
+  // The project manager's "···" menu: the project and its numbers, then what the old header's buttons did.
+  bossMenuHtml(f) {
+    const isProject = f.kind === 'project' && f.id !== 'chan_unknown';
+    const c = f.counts || {}, need = (c.question || 0) + (c.stuck || 0) + (c.review || 0);
+    return `
+      <div class="pmh"><b>${esc(isProject || f.id === 'chan_unknown' ? f.name : 'Freelancers')}</b><small>${f.active || 0} on this floor · ${c.working || 0} working · ${need} need you · ${(c.cafeteria || 0) + (c.done || 0)} on a break</small></div>
+      ${isProject || f.href ? '<hr>' : ''}
+      ${isProject ? '<button class="mi2" data-act="hire"><span>Hire</span><small>someone for a new thread</small></button>' : ''}
+      ${isProject ? '<button class="mi2" data-act="bosslook"><span>Edit look</span><small>so you know them at a glance</small></button>' : ''}
+      ${f.href ? `<a class="mi2" href="${esc(f.href)}"><span>Open in Claude</span></a>` : ''}`;
   }
 
   // Every session on this floor, newest first, past ones included: the floor only draws the
@@ -655,7 +663,7 @@ export class Panel {
       case 'menu': {
         if (!menu || !w) break;
         if (!menu.hidden) { menu.hidden = true; break; }
-        menu.innerHTML = this.menuHtml(w); menu.hidden = false;
+        menu.innerHTML = w.isBoss ? this.bossMenuHtml(w.floor) : this.menuHtml(w); menu.hidden = false;
         const tz = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--tz')) || 1;
         const r = this.root.getBoundingClientRect(), b = a.getBoundingClientRect(), mw = menu.getBoundingClientRect().width;
         menu.style.left = Math.max(8, Math.min(b.left - r.left - 8 * tz, r.width - mw - 8)) / tz + 'px';

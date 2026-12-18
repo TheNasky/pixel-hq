@@ -2,12 +2,13 @@
 // thread beside it, the floor on the right. The two borders drag; widths are kept as shares of the
 // window, so they follow it when it changes size. The floor re-lays itself out to what is left (its
 // ResizeObserver in app.js); picking a thread never changes a width, so it never moves the floor.
-const MIN_CHAT = 320, MIN_FLOOR = 380, DEF = 0.3;
+// By default the project chat is the widest (35%), the thread 30%, the floor the rest.
+const MIN_CHAT = 320, MIN_FLOOR = 380, DEF_PM = 0.35, DEF_THREAD = 0.3;
 
 export function initFocus({ button, onToggle }) {
   let on = localStorage.getItem('hq.focus') !== '0';
   const root = document.documentElement;
-  let fb = Number(localStorage.getItem('hq.fbw')) || DEF, fp = Number(localStorage.getItem('hq.fpw')) || DEF;
+  let fb = Number(localStorage.getItem('hq.fbw')) || DEF_PM, fp = Number(localStorage.getItem('hq.fpw')) || DEF_THREAD;
   let a = 0, b = 0; // the two chats, in px
 
   function widths() {

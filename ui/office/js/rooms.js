@@ -10,7 +10,7 @@
 // and moved with a transform, so the rooms it passes are not redrawn for it.
 import { makeLook, lookFor, bossLook, meLook, sprite, drawBubble, CX, DESK, INK, hash, rng, mix } from './chibi.js';
 import { drawText, drawIcon } from './font.js';
-import { planOffice, CW, HEADA, HALL, SPW, CAP, PODS, PRESETS, MOODS } from './layout.js';
+import { planOffice, planFocus, bandOf, CW, HEADA, HALL, SPW, CAP, PODS, PRESETS, MOODS } from './layout.js';
 import { Nav } from './nav.js';
 
 export { PRESETS };
@@ -256,7 +256,7 @@ function taskLayout(d, cw, rows) {
       s.lead = !h; s.kid = h ? null : w; s.owner = w; s.id = id; s.state = h ? h.state : w.state;
       s.look = lookOf(s.id); s.label = h ? h.desc : nameLabel(w, cw, 'Desk'); s.helper = h; s.seed = hash(String(s.id)); s.act = {};
       const pn = h ? null : w.person, age = pn && pn.since ? Date.now() - pn.since : 0;
-      s.py = top; if (d.style === 'junior' && !h) s.top = top + 5; // a kid desk: lower, for the shorter juniors
+      s.py = top; if ((d.style === 'junior' || (d.team && bandOf(w) === 'junior')) && !h) s.top = top + 5; // a kid desk: lower, for the shorter juniors
       s.vip = !h && !!(w.rank && w.rank.vip);
       s.role = pn ? pn.role : ''; s.tier = age > 7 * 864e5 ? 2 : age > 3 * 864e5 ? 1 : 0;
       cells.push(s);
@@ -375,7 +375,7 @@ export class Floor {
     this.wanderAt = 8; this.hoverPerson = null;
     this.preset = 'open'; this.height = 700; this.nav = null; this.me = null; this.mePos = null; this.home = null; this.pmSeat = null; this.elev = { x: 24, y: 70 }; this.brkY = 0;
     this.keys = { up: false, down: false, left: false, right: false }; this.drivenAt = -100;
-    this.memos = {}; this.lobby = null; this.outEl = null;
+    this.memos = {}; this.lobby = null; this.outEl = null; this.focus = false;
     this.bindKeys();
     this.sky = skyFor(); this.skyAt = -1e9; this.hh = 0; this.mm = 0; this.ss = 0;
     this.visible = new Set();
@@ -432,6 +432,8 @@ export class Floor {
   }
 
   setPreset(p) { if (p === this.preset) return; this.preset = p; this.clearWalkers(); this.memo.clear(); this.memos = {}; this.plan = null; this.relayout(); this.poke(); }
+  // Focus: only the teams at work and a small lobby (planFocus in layout.js); off: the whole office.
+  setFocus(on) { on = !!on; if (on === this.focus) return; this.focus = on; this.clearWalkers(); this.plan = null; this.relayout(); this.poke(); }
 
   update(floor) {
     const same = this.floor && floor && this.floor.id === floor.id;
@@ -450,8 +452,8 @@ export class Floor {
   relayout() {
     const floor = this.floor;
     if (!floor) { for (const c of this.cards.values()) this.drop(c); this.cards.clear(); for (const cv of this.corrs) cv.remove(); this.corrs = []; this.seats = new Map(); this.clearWalkers(); this.root.style.height = '0px'; return; }
-    const prev = this.plan, keepU = prev && prev.preset === this.preset && prev.floorId === floor.id ? prev.U : 0;
-    const plan = planOffice(floor, { preset: this.preset, vw: this.width, vh: this.height, keepU });
+    const prev = this.plan, keepU = prev && prev.preset === this.preset && prev.floorId === floor.id && !!prev.focus === !!this.focus ? prev.U : 0;
+    const plan = (this.focus ? planFocus : planOffice)(floor, { preset: this.preset, vw: this.width, vh: this.height, keepU });
     plan.floorId = floor.id;
     const fit = plan.fit;
     const S = this.zoom || clamp(Math.floor(fit * 16) / 16, 0.4, 3);
@@ -480,7 +482,7 @@ export class Floor {
       c.el.className = `room k-${d.kind}${d.style ? ' s-' + d.style : ''}${d.mood ? ' m-' + d.mood : ''}${d.me ? ' s-me' : ''}${d.cols === 1 ? ' narrow' : ''}`;
       let memo = null;
       if (d.kind === 'break') { memo = this.memos[d.key] || (this.memos[d.key] = new Map()); }
-      const L = c.layout = d.kind === 'task' ? taskLayout(d, cw, 1) : d.kind === 'boss' ? bossLayout(d, cw, 1) : d.kind === 'break' ? breakLayout(d.people, cw, d.cols, memo, MOODS[d.mood].pods, d.mood) : { W: d.cols * cw, H: roomH(1), cw, rows: 1, seed: hash(d.key) };
+      const L = c.layout = d.kind === 'task' ? taskLayout(d, cw, 1) : d.kind === 'boss' ? bossLayout(d, cw, 1) : d.kind === 'break' ? breakLayout(d.people, cw, d.cols, memo, MOODS[d.mood].pods, d.mood) : { W: d.wpx || d.cols * cw, H: roomH(1), cw, rows: 1, seed: hash(d.key) };
       if (c.cv.width !== L.W || c.cv.height !== L.H) { c.cv.width = L.W; c.cv.height = L.H; c.bgSig = null; }
       c.cv.style.width = L.W * S + 'px'; c.cv.style.height = L.H * S + 'px';
       Object.assign(c.el.style, { width: L.W * S + 'px', left: d.x * S + 'px', top: (d.y - HEADA) * S + 'px' });
@@ -645,16 +647,21 @@ export class Floor {
       for (const w of ws) if (ORDER[w.state] < ORDER[top.state]) top = w;
       let [ic, lab] = STATUS[top.state] || STATUS.working;
       if (ws.length > 1) lab = `${ws.filter((w) => w.state === top.state).length} ${lab}`;
-      const one = ws.length === 1 ? ws[0] : null;
+      // a team room (Focus) is signed with the team and how many sit there; the names are in its tooltip
+      const one = ws.length === 1 && !d.team ? ws[0] : null;
       const title = one ? (one.person && one.person.name ? one.person.name + ' · ' : '') + one.title : d.title;
+      const tip = d.team ? `${d.title}: ${ws.map((w) => (w.person && w.person.name) || w.title).join(', ')}` : one ? one.title : d.title;
       const mark = d.style === 'exec' ? '★' : d.style === 'senior' ? '◆' : d.style === 'junior' ? '♪' : String(ws.length);
-      html = `<span class="rn ${d.style}">${mark}</span><span class="rt" title="${esc(one ? one.title : d.title)}">${esc(title)}</span>${badge('st-' + top.state, ic, lab)}`;
+      html = `<span class="rn ${d.style}">${mark}</span><span class="rt" title="${esc(tip)}">${esc(title)}</span>${badge('st-' + top.state, ic, lab)}`;
     } else if (d.kind === 'boss') {
       const f = d.floor, n = (f.counts.question || 0) + (f.counts.stuck || 0) + (f.counts.review || 0);
       html = d.me ? `<span class="rn star">★</span><span class="rt" title="Your office. Walk with WASD or the arrow keys; E opens the desk in front of you.">Boss · you</span><span class="rs st-boss">${n ? `${n} for you` : 'all quiet'}</span>`
         : `<span class="rn pm">PM</span><span class="rt" title="${esc(f.name)}">${esc(f.name)}</span><span class="rs st-boss">${f.counts.working || 0} working</span>`;
     } else if (d.kind === 'break') {
       html = `<span class="rn cup">${{ kitchen: '☕', breakroom: '☕', lounge: '♫', library: '❏', garden: '❀' }[d.mood] || '☕'}</span><span class="rt">${MOODS[d.mood].label}</span><span class="rs st-cafeteria">${d.people.length}<em> idle</em></span>`;
+    } else if (d.kind === 'lobby' && d.small) {
+      // Focus: just the elevator, where people arrive and leave; the counts are in the top bar
+      html = `<span class="rn"></span><span class="rt" title="Where new hires arrive and the ones out of office leave">Lobby</span>`;
     } else if (d.kind === 'lobby') {
       const f = d.floor, n = f && f.counts ? (f.counts.question || 0) + (f.counts.stuck || 0) + (f.counts.review || 0) : 0;
       html = `<span class="rn star">★</span><span class="rt" title="${SHOW_ME ? "You're the boss walking the floor: WASD or the arrow keys to walk, E opens the desk in front of you." : 'Where new hires arrive and the ones out of office leave.'}">Reception</span>${f && f.counts ? `<span class="rs st-boss">${n ? `${n} for you` : 'all quiet'}</span>` : ''}`;
@@ -690,7 +697,11 @@ export class Floor {
     } else if (d.kind === 'boss') {
       if (!d.me) html += pill(L.cx, L.top + 28, 'st-boss lead', '★', 'Project manager', 'boss:' + d.floor.id, d.floor.name, 90);
     }
-    if (d.kind === 'lobby') { const n = this.plan && this.plan.out ? this.plan.out.length : 0; html += `<button class="oob${n ? '' : ' none'}" style="left:${44 * S}px;top:${6 * S}px" title="Idle people beyond what the idle rooms seat go home; they come back by the elevator when their thread is active again">Out of office: ${n}</button>`; }
+    if (d.kind === 'lobby') {
+      // a one-cell lobby has only the wall beside the elevator: the board says it short
+      const n = this.plan && this.plan.out ? this.plan.out.length : 0, short = L.W < 120;
+      html += `<button class="oob${n ? '' : ' none'}" style="left:${44 * S}px;top:${6 * S}px;max-width:${(L.W - 47) * S}px" title="${short ? `Out of office: ${n}. ` : ''}${d.small ? 'Idle and finished people go home; they come back by the elevator when their thread is active again' : 'Idle people beyond what the idle rooms seat go home; they come back by the elevator when their thread is active again'}">${short ? `Out: ${n}` : `Out of office: ${n}`}</button>`;
+    }
     const sig = html + S;
     if (c.pills._html !== sig) { c.pills.innerHTML = html; c.pills._html = sig; }
   }
@@ -759,7 +770,7 @@ export class Floor {
     const r = c.cv.getBoundingClientRect();
     const ax = (e.clientX - r.left) / this.S, ay = (e.clientY - r.top) / this.S;
     if (d.kind === 'task') {
-      target = { id: d.w.id, w: d.w };
+      target = d.team ? null : { id: d.w.id, w: d.w }; // a team room is everyone's: only a desk opens someone
       const s = c.layout.desks.find((s) => !s.decor && ax >= s.cellX && ax < s.cellX + s.cw && ay >= s.cellY - 4 && ay < s.cellY + ROWH);
       if (s && s.helper) target = { id: s.owner.id, w: s.owner, helper: s.helper };
       else if (s && s.kid) target = { id: s.kid.id, w: s.kid };
@@ -1556,7 +1567,8 @@ function lobbyStatics(b, f, L, sky) {
   R(b, 42, 20, 3, 6, INK); R(b, 43, 21, 1, 1, '#ffd34d'); R(b, 43, 23, 1, 1, '#7a7f96');
   // the sign, and a clock
   if (W > 150) { neon(b, W - 62, 22, 'PIXEL HQ'.slice(0, 8), '#ffb86b'); clock(b, W - 20, 6); }
-  // the front desk, off to the side of the door
+  // the front desk, off to the side of the door (a one-cell lobby, in Focus, is just the elevator: no desk)
+  if (W < 150) { plant(b, 60, base + 6, 1); plant(f, W - 14, H - BOTTOM - 2, 1); return; }
   const dx = (W >> 1) + 14, dw = Math.min(62, W - dx - 8), top = WALL + 52;
   chairBack(b, dx + (dw >> 1), top + 2);
   R(f, dx - 1, top + 22, dw + 2, 4, 'rgba(14,10,24,0.28)');

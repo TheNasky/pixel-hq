@@ -36,6 +36,16 @@ button { cursor: pointer; }
 .acct { display: flex; align-items: center; gap: 6px; background: var(--bg2); border: 1px solid var(--line2); border-radius: 6px; padding: 6px 10px; box-shadow: var(--px); max-width: 320px; }
 .acct .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .acct .caret { color: var(--dim); }
+/* In the desktop app the window has no title bar of its own (main.js: titleBarStyle hidden): this bar is
+   it. It drags the window and a double click maximizes it; Windows draws minimize, maximize and close over
+   its right end (titleBarOverlay, 42px: the bar less its border), so the bar keeps clear of them. */
+.top { -webkit-app-region: drag; }
+.top button, .top select, .top input, .top a, #menu { -webkit-app-region: no-drag; }
+body.app .top { height: 44px; flex-wrap: nowrap; gap: 12px; background: #1b1a24; padding: 0 calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, calc(100vw - 140px)) + 10px) 0 14px; }
+body.app .stats { min-width: 0; }
+body.app .acct { padding: 4px 10px; }
+@media (max-width: 1500px) { body.app .stat span { display: none; } body.app .stat { padding-right: 8px; } }
+@media (max-width: 1000px) { body.app .live { display: none; } body.app #logo { width: 148px; height: 22px; } }
 .bdg { font: 700 10px/1 Consolas, monospace; padding: 3px 5px; border-radius: 3px; color: #14151d; white-space: nowrap; }
 .bdg.question { background: var(--q); } .bdg.stuck { background: var(--x); color: #fff; } .bdg.review { background: var(--r); } .bdg.working { background: var(--w); }
 
@@ -334,7 +344,13 @@ details.steps ol { list-style: none; margin: 0; padding: 0 8px 8px 8px; }
 #panel > :not(.pgrip), #bosspanel > :not(.pgrip):not(webview), #activity, #settings .sbox, #tip { zoom: var(--tz, 1); }
 .sin.tz { display: flex; align-items: center; gap: 8px; }
 .sin.tz b { min-width: 44px; text-align: center; }
-#panel.boss .ph, #bosspanel.boss .ph { border-bottom: 0; flex-wrap: wrap; row-gap: 8px; }
+#panel.boss .ph:not(.cl), #bosspanel.boss .ph:not(.cl) { border-bottom: 0; flex-wrap: wrap; row-gap: 8px; }
+/* the project manager's slim header: their name, "Project manager" quiet beside it, the rest in "···" */
+.pnt .pdim { color: var(--cl-faint); font-size: 13px; }
+.ph.cl .phire { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pmh { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 6px; }
+.pmh b { font-weight: 600; color: var(--cl-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pmh small { color: var(--cl-faint); font-size: 12px; }
 .ph .bacts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-left: 52px; }
 .ph .bacts:empty { display: none; }
 .bossbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 6px 18px 8px; border-bottom: 1px solid var(--cl-line); color: var(--cl-dim); font-size: 13px; flex-shrink: 0; }
@@ -472,6 +488,8 @@ details.steps { background: var(--cl-bg2); }
 body.focus .tabs, body.focus .tools, body.focus main { margin-left: calc(var(--fbw) + var(--fpw)); }
 body.focus .tools { gap: 6px; padding: 8px 12px; }
 body.focus .search { flex-basis: 180px; }
+/* Focus has its own plan (teams at work, layout.js planFocus): the office layout picker has nothing to pick */
+body.focus #layoutSel { display: none; }
 body.focus #bosspanel, body.focus #panel { top: var(--top, 0px); max-width: none; box-shadow: none; animation: none; border-top: 0; }
 body.focus #bosspanel { width: var(--fbw); border-right: 1px solid var(--cl-line); }
 body.focus #panel { left: var(--fbw); right: auto; width: var(--fpw); border-left: 0; border-right: 1px solid #000; }

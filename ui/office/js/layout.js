@@ -143,6 +143,25 @@ export function planOffice(floor, { preset = 'open', vw = 1400, vh = 800, keepU 
   // the plan on screen stays unless another is clearly better: nobody changes desk for a few pixels
   if (kept && kept.score >= best.score * 0.9) best = kept;
 
+  const { rooms, halls } = placeRows(best, preset);
+  // who idles where: the ones who finished in the last couple of hours stay in, as many as the room seats;
+  // everyone else has gone home (the elevator takes them, and brings them back when there's work)
+  const idleRooms = rooms.filter((r) => r.kind === 'break');
+  for (const r of idleRooms) { r.people = []; r.cap = moodCap(r.mood, r.cols); }
+  const out = [];
+  for (const w of idle) {
+    if (!idleRooms.length || now - (w.lastActivityAt || 0) >= STAY_MS) { out.push(w); continue; }
+    const q = String((w.person && w.person.quirk) || '');
+    let room = idleRooms.find((r) => MOODS[r.mood].likes.test(q)) || idleRooms[hashS(String(w.id)) % idleRooms.length];
+    if (room.people.length >= room.cap) room = idleRooms.reduce((a, b) => (b.cap - b.people.length > a.cap - a.people.length ? b : a));
+    if (room.people.length >= room.cap) out.push(w); else room.people.push(w);
+  }
+  return { preset, U: best.U, W: best.W, H: best.H, x0: best.x0, rooms, halls, out, fit: Math.min(vw / best.W, vh / best.H) };
+}
+
+// The rows onto the floor: two rows face each other across a corridor (a wing), and on a big floor a
+// cross-corridor down the left joins the wings. Gives every room its place and door.
+function placeRows(best, preset) {
   const rooms = [], halls = [];
   best.rows.forEach((row, r) => {
     // a last row on its own hangs below its corridor, so the building never ends in a hallway
@@ -169,17 +188,94 @@ export function planOffice(floor, { preset = 'open', vw = 1400, vh = 800, keepU 
       rooms.push(rm); halls[wing].rooms.push(rm);
     }
   });
-  // who idles where: the ones who finished in the last couple of hours stay in, as many as the room seats;
-  // everyone else has gone home (the elevator takes them, and brings them back when there's work)
-  const idleRooms = rooms.filter((r) => r.kind === 'break');
-  for (const r of idleRooms) { r.people = []; r.cap = moodCap(r.mood, r.cols); }
-  const out = [];
-  for (const w of idle) {
-    if (!idleRooms.length || now - (w.lastActivityAt || 0) >= STAY_MS) { out.push(w); continue; }
-    const q = String((w.person && w.person.quirk) || '');
-    let room = idleRooms.find((r) => MOODS[r.mood].likes.test(q)) || idleRooms[hashS(String(w.id)) % idleRooms.length];
-    if (room.people.length >= room.cap) room = idleRooms.reduce((a, b) => (b.cap - b.people.length > a.cap - a.people.length ? b : a));
-    if (room.people.length >= room.cap) out.push(w); else room.people.push(w);
+  return { rooms, halls };
+}
+
+// ---------- Focus: only the work, by team ----------
+// In Focus the project manager is the column on the left, so the floor keeps only what is at work: a lobby
+// just big enough for the elevator, then one cubicle room per team with anyone at a desk. No boss's office,
+// no break room, no small rooms. Idle and finished people take the elevator out (the lobby's board lists
+// them). The plan is sized to the column's width and scrolls down when there are many.
+export const TEAMS = [
+  { key: 'eng', label: 'Engineering', roles: ['engineer', 'gameplay', 'devops'] },
+  { key: 'art', label: 'Art & design', roles: ['art', 'ui', 'design', 'animation', 'modeling', 'tech', 'level'] },
+  { key: 'write', label: 'Writing', roles: ['lore'] },
+  { key: 'audio', label: 'Audio', roles: ['audio'] },
+  { key: 'rqa', label: 'Research & QA', roles: ['research', 'qa'] },
+  { key: 'prod', label: 'Production', roles: ['producer'] },
+];
+// anyone with a role no team claims (or none) works with the engineers, as the default role is engineer
+export const teamOf = (w) => { const r = w.person && w.person.role; return TEAMS.find((t) => t.roles.includes(r)) || TEAMS[0]; };
+const AT_WORK = new Set(['question', 'stuck', 'review', 'working']);
+
+export function planFocus(floor, { preset = 'open', vw = 600, vh = 800, keepU = 0 } = {}) {
+  const desk = floor.workers.filter((w) => AT_WORK.has(w.state));
+  // oldest first, so a newcomer takes the next desk and nobody already seated moves
+  const byAge = (a, b) => (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1);
+  const teams = TEAMS.map((t) => ({ t, ws: desk.filter((w) => teamOf(w) === t).sort(byAge) })).filter((x) => x.ws.length);
+  const out = floor.workers.filter((w) => w.state === 'cafeteria' || w.state === 'done').sort((a, b) => (b.lastActivityAt || 0) - (a.lastActivityAt || 0) || (a.id < b.id ? -1 : 1));
+  const pack = (U) => {
+    // A team's desks, each person with the helpers they sent out beside them, in rooms of at most U cells.
+    // A team too big for one row splits into even rooms ("Engineering · 2").
+    const list = [];
+    for (const { t, ws } of teams) {
+      const units = ws.map((w) => [{ w }, ...(w.helpers || []).slice(-Math.min(2, U - 1)).map((h) => ({ w, h }))]);
+      const total = units.reduce((s, u) => s + u.length, 0), size = Math.ceil(total / Math.ceil(total / U));
+      let occ = [], part = 0;
+      const flush = () => {
+        if (!occ.length) return;
+        // one cell per desk: every door here is in the front wall, so even a room of one has a way in
+        list.push({ key: `tm:${t.key}:${part}`, kind: 'task', style: 'team', team: t.key, title: part ? `${t.label} · ${part + 1}` : t.label, occ, w: occ[0].w, cols: occ.length });
+        part++; occ = [];
+      };
+      for (const u of units) { if (occ.length && (occ.length + u.length > U || occ.length >= size)) flush(); occ.push(...u); }
+      flush();
+    }
+    // first fit: each room goes in the first row with space for it, so rows stay full
+    const rows = [[{ key: 'lobby', kind: 'lobby', what: 'lobby', cols: 1, small: true, floor }]], used = [1];
+    for (const rm of list) {
+      let i = used.findIndex((u) => u + rm.cols <= U);
+      if (i < 0) { rows.push([]); used.push(0); i = rows.length - 1; }
+      rows[i].push(rm); used[i] += rm.cols;
+    }
+    // what a row has left over: an extra cell for its teams (a plant, a lounge chair), or a roomier lobby
+    rows.slack = 0;
+    rows.forEach((row, i) => {
+      let left = U - used[i];
+      rows.slack += left;
+      const to = row.some((rm) => rm.kind === 'task') ? row.filter((rm) => rm.kind === 'task') : row;
+      for (let k = 0; left > 0; k++, left--) to[k % to.length].cols++;
+      let ux = 0;
+      for (const rm of row) { rm.ux = ux; ux += rm.cols; }
+    });
+    return rows;
+  };
+  let best = null, kept = null;
+  const most = Math.max(2, Math.min(12, Math.floor((vw - SPW - OUT) / CW)));
+  for (let U = 2; U <= most; U++) {
+    const rows = pack(U), n = rows.length;
+    const x0 = n > 1 ? SPW : OUT, W = x0 + U * CW + OUT, H = n * (HEADA + ROOM_H + HALL) + OUT;
+    // The width always fills the column; pick how many cells across: people about twice their art size
+    // (bigger only wastes the column), as little scrolling as that allows, and few empty cells.
+    const S = vw / W;
+    const score = Math.pow(Math.min(S, 2) / 2, 1.5) * (S > 2.6 ? 2.6 / S : 1) * (0.5 + 0.5 * Math.min(1, vh / (H * S))) * (1 - 0.5 * rows.slack / (U * rows.length));
+    const cand = { score, U, rows, W, H, x0 };
+    if (!best || score > best.score + 1e-6) best = cand;
+    if (U === keepU) kept = cand;
   }
-  return { preset, U: best.U, W: best.W, H: best.H, x0: best.x0, rooms, halls, out, fit: Math.min(vw / best.W, vh / best.H) };
+  if (kept && kept.score >= best.score * 0.9) best = kept;
+  // Every row has its own corridor under it and every door is in a front wall; the cross-corridor down the
+  // left joins the corridors when there are several.
+  const rooms = [], halls = [];
+  best.rows.forEach((row, r) => {
+    const y = r * (HEADA + ROOM_H + HALL) + HEADA, hall = { y: y + ROOM_H, rooms: [] };
+    halls.push(hall);
+    for (const rm of row) {
+      // the lobby takes the corner over the cross-corridor too, so the top row has no dead end
+      const wide = rm.kind === 'lobby' && best.x0 > OUT, wpx = wide ? best.x0 - OUT + rm.cols * CW : 0;
+      Object.assign(rm, { x: wide ? OUT : best.x0 + rm.ux * CW, y, hall: hall.y, preset, door: 'bottom', doorL: (wpx || rm.cols * CW) >> 1, wpx });
+      rooms.push(rm); hall.rooms.push(rm);
+    }
+  });
+  return { preset, focus: true, U: best.U, W: best.W, H: best.H, x0: best.x0, rooms, halls, out, fit: vw / best.W };
 }

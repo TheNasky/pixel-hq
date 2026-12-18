@@ -210,6 +210,10 @@ function createWindow() {
   win = new BrowserWindow({
     width: 1180, height: 880, minWidth: 420, minHeight: 480, title: NAME, icon: nativeImage.createFromPath(ICON),
     backgroundColor: '#14151d', autoHideMenuBar: true, show: false,
+    // One bar, not two: no title bar of its own; the office's top bar is it (it drags the window, a double
+    // click maximizes) and Windows draws its own minimize, maximize and close over the bar's right end, in
+    // the bar's colour. The height is the bar's (44px in ui/office/style.css, body.app .top) less its 2px border.
+    ...(process.platform === 'darwin' ? {} : { titleBarStyle: 'hidden', titleBarOverlay: { color: '#1b1a24', symbolColor: '#ecebf2', height: 42 } }),
     // webviewTag: the boss panel embeds the project chat from claude.ai (see guardWebviews).
     webPreferences: { contextIsolation: true, nodeIntegration: false, webviewTag: true },
   });

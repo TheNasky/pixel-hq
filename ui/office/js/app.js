@@ -95,7 +95,7 @@ function renderStats(floor) {
     ['stuck', c.stuck || 0, 'stuck'],
     ['cafeteria', (c.cafeteria || 0) + (c.done || 0), 'on a break'],
   ];
-  setHtml($('stats'), items.map(([k, n, l]) => `<button class="stat ${k} ${n ? '' : 'zero'}" data-statfilter="${k}" title="Show only these"><i>${STATE[k].icon}</i><b>${String(n).padStart(2, '0')}</b><span>${l}</span></button>`).join(''));
+  setHtml($('stats'), items.map(([k, n, l]) => `<button class="stat ${k} ${n ? '' : 'zero'}" data-statfilter="${k}" title="${n} ${l}: click to show only these"><i>${STATE[k].icon}</i><b>${String(n).padStart(2, '0')}</b><span>${l}</span></button>`).join(''));
 }
 
 function renderHealth() {
@@ -355,12 +355,17 @@ function syncFocus() {
 const focus = initFocus({
   button: $('focusBtn'),
   onToggle(on) {
+    office.setFocus(on); // the floor keeps only the teams at work, or shows the whole office again
     if (on) syncFocus();
     else { if (!panel.id) panel.close(); bossPanel.close(); } // back to the classic layout: a thread stays open, the chat closes
     for (const p of [panel, bossPanel]) if (p.id) { const h = p.$('head'); if (h) h._html = null; p.refresh(); } // the close buttons come and go
     $('tip').hidden = true;
   },
 });
+office.focus = focus.on; // before the first plan: no data has come in yet
+
+// In the desktop app the window has no title bar of its own: the top bar is it (style.css, main.js).
+if (/Electron\//.test(navigator.userAgent)) document.body.classList.add('app');
 
 const activity = new Activity({ button: $('activityBtn'), count: $('actCount'), openWorker, getModel: () => model });
 $('settingsBtn').addEventListener('click', openSettings);
