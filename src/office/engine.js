@@ -95,7 +95,15 @@ function classify(rec, live, tx, now, opts, seenAt) {
     else return { state: 'review', why: s.needs || s.detail || rec.wrapUp };
   }
   if (s && s.category === 'blocked') return { state: 'stuck', why: s.needs || s.detail };
-  if (rec.stoppedUntilPersonSends && !s) return { state: 'stuck', why: rec.stoppedUntilPersonSends };
+  // Turned off by the Claude app: only a problem when it was cut off mid-work. A thread whose last
+  // word was its final reply (no tool after it, nothing of yours after it) is simply done.
+  if (rec.stoppedUntilPersonSends && !s) {
+    const open = tx && (Array.isArray(tx.openTools) ? tx.openTools.length : tx.openTools);
+    const endedClean = tx && tx.lastTextAt && tx.lastTextAt > (tx.lastToolAt || 0) && tx.lastTextAt >= (tx.lastUserAt || 0) && !open;
+    // Stopped with Esc / Stop (or by the app) after your last message: you stopped it, nothing is waiting.
+    const stoppedByYou = tx && tx.interruptedAt && tx.interruptedAt >= (tx.lastUserAt || 0);
+    if (!endedClean && !stoppedByYou) return { state: 'stuck', why: rec.stoppedUntilPersonSends };
+  }
 
   // Finished, nothing for you.
   const doneAt = rec.lastTurnEdgeAt || rec.lastActivityAt;

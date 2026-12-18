@@ -192,10 +192,17 @@ function placeRows(best, preset) {
 }
 
 // ---------- Focus: only the work, by team ----------
-// In Focus the project manager is the column on the left, so the floor keeps only what is at work: a lobby
-// just big enough for the elevator, then one cubicle room per team with anyone at a desk. No boss's office,
+// In Focus the project manager is the column on the left, so the floor keeps only what is at work: one
+// cubicle room per team with anyone at a desk, and a small elevator lobby at the bottom. No boss's office,
 // no break room, no small rooms. Idle and finished people take the elevator out (the lobby's board lists
-// them). The plan is sized to the column's width and scrolls down when there are many.
+// them). The plan is dense and fills the column's width exactly: rows of rooms in pairs facing one thin
+// corridor between them (the doors face it), the desks close to a low back wall, and a narrow stairway down
+// the right joining the corridors. The scale is the largest (up to FMAX) at which everyone fits the
+// column's height, so a dozen people show without scrolling; with more it scrolls, at FMIN.
+// Focus sizes, in art pixels: back wall, wall to desk top, room, corridor, stairway, outer wall, least cell
+// (a Focus desk is 56), least lobby (doorway and elevator side by side), a lobby alone in its row, bottom edge.
+export const F = { WALL: 30, DTOP: 38, ROOM: 116, HALL: 28, SP: 16, OUT: 4, CMIN: 62, LOBBY: 84, LOBH: 78, BOT: 3 };
+const FMAX = 1.5, FMIN = 1.125;
 export const TEAMS = [
   { key: 'eng', label: 'Engineering', roles: ['engineer', 'gameplay', 'devops'] },
   { key: 'art', label: 'Art & design', roles: ['art', 'ui', 'design', 'animation', 'modeling', 'tech', 'level'] },
@@ -208,7 +215,7 @@ export const TEAMS = [
 export const teamOf = (w) => { const r = w.person && w.person.role; return TEAMS.find((t) => t.roles.includes(r)) || TEAMS[0]; };
 const AT_WORK = new Set(['question', 'stuck', 'review', 'working']);
 
-export function planFocus(floor, { preset = 'open', vw = 600, vh = 800, keepU = 0 } = {}) {
+export function planFocus(floor, { preset = 'open', vw = 600, vh = 800, zoom = 0, keepS = 0 } = {}) {
   const desk = floor.workers.filter((w) => AT_WORK.has(w.state));
   // oldest first, so a newcomer takes the next desk and nobody already seated moves
   const byAge = (a, b) => (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1);
@@ -219,7 +226,7 @@ export function planFocus(floor, { preset = 'open', vw = 600, vh = 800, keepU = 
     // A team too big for one row splits into even rooms ("Engineering · 2").
     const list = [];
     for (const { t, ws } of teams) {
-      const units = ws.map((w) => [{ w }, ...(w.helpers || []).slice(-Math.min(2, U - 1)).map((h) => ({ w, h }))]);
+      const units = ws.map((w) => [{ w }, ...(U > 1 ? (w.helpers || []).slice(-Math.min(2, U - 1)) : []).map((h) => ({ w, h }))]);
       const total = units.reduce((s, u) => s + u.length, 0), size = Math.ceil(total / Math.ceil(total / U));
       let occ = [], part = 0;
       const flush = () => {
@@ -232,50 +239,76 @@ export function planFocus(floor, { preset = 'open', vw = 600, vh = 800, keepU = 
       flush();
     }
     // first fit: each room goes in the first row with space for it, so rows stay full
-    const rows = [[{ key: 'lobby', kind: 'lobby', what: 'lobby', cols: 1, small: true, floor }]], used = [1];
+    const rows = [], used = [];
     for (const rm of list) {
       let i = used.findIndex((u) => u + rm.cols <= U);
       if (i < 0) { rows.push([]); used.push(0); i = rows.length - 1; }
       rows[i].push(rm); used[i] += rm.cols;
     }
-    // what a row has left over: an extra cell for its teams (a plant, a lounge chair), or a roomier lobby
-    rows.slack = 0;
+    // The lobby: one cell at the end of the last row, or else of the row with the most room, which then goes
+    // to the bottom; a row of its own only when every row is full.
+    let li = rows.length - 1;
+    if (li < 0 || used[li] >= U) { li = -1; used.forEach((u, i) => { if (u < U && (li < 0 || u < used[li])) li = i; }); }
+    if (li < 0) { rows.push([]); used.push(0); li = rows.length - 1; }
+    const [lr] = rows.splice(li, 1), [lu] = used.splice(li, 1);
+    lr.push({ key: 'lobby', kind: 'lobby', what: 'lobby', cols: 1, small: true, floor }); rows.push(lr); used.push(lu + 1);
+    // What a row has left over: a second cell for the lobby (room for its board), then an extra cell for the
+    // teams (a plant, a lounge chair). A lobby alone in its row takes the row.
     rows.forEach((row, i) => {
       let left = U - used[i];
-      rows.slack += left;
-      const to = row.some((rm) => rm.kind === 'task') ? row.filter((rm) => rm.kind === 'task') : row;
-      for (let k = 0; left > 0; k++, left--) to[k % to.length].cols++;
+      const lob = row.find((rm) => rm.kind === 'lobby'), to = row.filter((rm) => rm.kind === 'task');
+      if (lob && left > 0) { const k = to.length ? 1 : left; lob.cols += k; left -= k; }
+      for (let k = 0; left > 0 && to.length; k++, left--) to[k % to.length].cols++;
       let ux = 0;
       for (const rm of row) { rm.ux = ux; ux += rm.cols; }
     });
     return rows;
   };
-  let best = null, kept = null;
-  const most = Math.max(2, Math.min(12, Math.floor((vw - SPW - OUT) / CW)));
-  for (let U = 2; U <= most; U++) {
-    const rows = pack(U), n = rows.length;
-    const x0 = n > 1 ? SPW : OUT, W = x0 + U * CW + OUT, H = n * (HEADA + ROOM_H + HALL) + OUT;
-    // The width always fills the column; pick how many cells across: people about twice their art size
-    // (bigger only wastes the column), as little scrolling as that allows, and few empty cells.
-    const S = vw / W;
-    const score = Math.pow(Math.min(S, 2) / 2, 1.5) * (S > 2.6 ? 2.6 / S : 1) * (0.5 + 0.5 * Math.min(1, vh / (H * S))) * (1 - 0.5 * rows.slack / (U * rows.length));
-    const cand = { score, U, rows, W, H, x0 };
-    if (!best || score > best.score + 1e-6) best = cand;
-    if (U === keepU) kept = cand;
-  }
-  if (kept && kept.score >= best.score * 0.9) best = kept;
-  // Every row has its own corridor under it and every door is in a front wall; the cross-corridor down the
-  // left joins the corridors when there are several.
-  const rooms = [], halls = [];
-  best.rows.forEach((row, r) => {
-    const y = r * (HEADA + ROOM_H + HALL) + HEADA, hall = { y: y + ROOM_H, rooms: [] };
-    halls.push(hall);
-    for (const rm of row) {
-      // the lobby takes the corner over the cross-corridor too, so the top row has no dead end
-      const wide = rm.kind === 'lobby' && best.x0 > OUT, wpx = wide ? best.x0 - OUT + rm.cols * CW : 0;
-      Object.assign(rm, { x: wide ? OUT : best.x0 + rm.ux * CW, y, hall: hall.y, preset, door: 'bottom', doorL: (wpx || rm.cols * CW) >> 1, wpx });
-      rooms.push(rm); hall.rooms.push(rm);
+  // The plan for a width of Wa art pixels: as many cells across as fit (each at least a desk wide), rows in
+  // pairs around a corridor (the rooms above it have their door in the front wall, the ones below in the
+  // back wall), an odd last row below a corridor of its own, and the stairway down the right between the
+  // first corridor and the last. Rooms beside the stairway are a little narrower.
+  const build = (Wa) => {
+    const inner = Wa - 2 * F.OUT;
+    let U = Math.max(1, Math.min(10, Math.floor(inner / F.CMIN))), rows = pack(U);
+    if (rows.length > 2 && U > 1 && (inner - F.SP) / U < F.CMIN) rows = pack(--U);
+    const rooms = [], halls = [];
+    let y = 0;
+    // (a lobby alone in its row is a shorter room: there are no desks in it)
+    const put = (row, door, hall) => {
+      const h = row.length === 1 && row[0].kind === 'lobby' ? F.LOBH : F.ROOM;
+      for (const rm of row) { rm.y = y + HEADA; rm.door = door; rm.hall = hall.y; rm.hpx = h; hall.rooms.push(rm); rooms.push(rm); }
+      y += HEADA + h;
+    };
+    for (let r = 0; r < rows.length; r += 2) {
+      const above = r + 1 < rows.length ? rows[r] : null, hall = { y: y + (above ? HEADA + F.ROOM : 0), rooms: [] };
+      if (above) put(above, 'bottom', hall);
+      halls.push(hall); y += F.HALL;
+      put(rows[above ? r + 1 : r], 'top', hall);
     }
-  });
-  return { preset, focus: true, U: best.U, W: best.W, H: best.H, x0: best.x0, rooms, halls, out, fit: vw / best.W };
+    const stair = halls.length > 1, y0 = halls[0].y + F.HALL, y1 = halls[halls.length - 1].y;
+    for (const row of rows) {
+      // (the lobby, last in its row, is never narrower than F.LOBBY: the rooms beside it give a little)
+      const wr = inner - (stair && row[0].y > y0 && row[0].y < y1 ? F.SP : 0), lob = row.find((rm) => rm.kind === 'lobby');
+      const lw = lob ? Math.min(wr, Math.max(F.LOBBY, Math.round((wr * lob.cols) / U))) : 0, uo = U - (lob ? lob.cols : 0);
+      for (const rm of row) {
+        const x0 = rm === lob ? F.OUT + wr - lw : F.OUT + Math.round(((wr - lw) * rm.ux) / uo);
+        const x1 = rm === lob ? F.OUT + wr : F.OUT + Math.round(((wr - lw) * (rm.ux + rm.cols)) / uo), wpx = x1 - x0, cw = Math.floor(wpx / rm.cols);
+        // a door in the front wall is in the middle; one in the back wall between two desks; the lobby's at
+        // its left, clear of the elevator
+        const doorL = rm.kind === 'lobby' ? 24 : rm.door === 'bottom' || rm.cols < 2 ? wpx >> 1 : Math.round(rm.cols / 2) * cw;
+        Object.assign(rm, { x: x0, wpx, cw, wall: F.WALL, dtop: F.DTOP, focus: true, preset, doorL });
+      }
+    }
+    return { U, W: Wa, H: y + F.BOT, rooms, halls, strip: stair ? { x: Wa - F.OUT - F.SP, w: F.SP, ys: halls.slice(1).map((h, i) => [halls[i].y + F.HALL, h.y]) } : null };
+  };
+  // the biggest scale at which the whole plan fits the column's height (or the zoom picked by hand)
+  const scales = [];
+  if (zoom) scales.push(zoom); else for (let k = Math.round(FMAX * 16); k >= Math.round(FMIN * 16); k--) scales.push(k / 16);
+  let best = null, S = 1;
+  for (const s of scales) { S = s; best = build(Math.max(80, Math.floor(vw / s))); if (best.H * s <= vh) break; }
+  // the scale on screen stays while everyone still fits it and the best is only a little bigger, so someone
+  // leaving walks out to the elevator instead of the whole floor being redrawn around them
+  if (!zoom && keepS && keepS < S && keepS >= S - 0.25) { const k = build(Math.max(80, Math.floor(vw / keepS))); if (k.H * keepS <= vh) { best = k; S = keepS; } }
+  return { preset, focus: true, U: best.U, W: best.W, H: best.H, x0: F.OUT, rooms: best.rooms, halls: best.halls, strip: best.strip, out, S, fit: S };
 }

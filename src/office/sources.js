@@ -295,7 +295,7 @@ function tailFacts(text, cut) {
   if (cut) lines.shift(); // first line is partial
   const open = new Map(); // tool_use id -> {name, at, input}
   const helpers = new Map(); // Agent tool_use id -> helper
-  let lastText = '', lastTextAt = 0, lastTool = '', lastToolAt = 0, lastToBoss = '', lastToBossAt = 0, lastEntryAt = 0, lastUserAt = 0;
+  let lastText = '', lastTextAt = 0, lastTool = '', lastToolAt = 0, lastToBoss = '', lastToBossAt = 0, lastEntryAt = 0, lastUserAt = 0, interruptedAt = 0;
   let lastPosted = '', lastPostedAt = 0;
   let errors = 0;
   for (const l of lines) {
@@ -337,15 +337,17 @@ function tailFacts(text, cut) {
             const asyncStart = j.toolUseResult && j.toolUseResult.isAsync;
             if (h && !asyncStart) { h.state = p.is_error ? 'failed' : 'done'; h.doneAt = at; }
             if (h && asyncStart) h.bg = true;
-          } else human = true;
+          } else if (p.type === 'text' && /^\[Request interrupted/.test(p.text || '')) { if (at) interruptedAt = at; }
+          else human = true;
         }
         if (human && at) lastUserAt = at;
-      } else if (typeof c === 'string' && at) lastUserAt = at;
+      } else if (typeof c === 'string' && /^\[Request interrupted/.test(c)) { if (at) interruptedAt = at; }
+      else if (typeof c === 'string' && at) lastUserAt = at;
     }
   }
   const openTools = [...open.values()].map((t) => ({ name: t.name, at: t.at, question: t.name === 'AskUserQuestion' ? questionOf(t.input) : undefined }));
   return {
-    openTools, lastText: lastText.slice(0, 600), lastTextAt, lastTool, lastToolAt, lastToBoss: lastToBoss.slice(0, 600), lastToBossAt,
+    openTools, interruptedAt, lastText: lastText.slice(0, 600), lastTextAt, lastTool, lastToolAt, lastToBoss: lastToBoss.slice(0, 600), lastToBossAt,
     lastPosted: lastPosted.slice(0, 600), lastPostedAt, lastEntryAt, lastUserAt, errorStreak: errors, helpers: [...helpers.values()],
   };
 }

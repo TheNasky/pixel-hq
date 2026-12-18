@@ -10,7 +10,7 @@
 // and moved with a transform, so the rooms it passes are not redrawn for it.
 import { makeLook, lookFor, bossLook, meLook, sprite, drawBubble, CX, DESK, INK, hash, rng, mix } from './chibi.js';
 import { drawText, drawIcon } from './font.js';
-import { planOffice, planFocus, bandOf, CW, HEADA, HALL, SPW, CAP, PODS, PRESETS, MOODS } from './layout.js';
+import { planOffice, planFocus, bandOf, CW, HEADA, HALL, SPW, CAP, PODS, PRESETS, MOODS, F } from './layout.js';
 import { Nav } from './nav.js';
 
 export { PRESETS };
@@ -28,6 +28,7 @@ export { skyFor };
 
 // art pixels
 const OUT = 5, FR = 3, WALL = 44, ROWH = 96, BOTTOM = 6, CORR = 30, CMIN = 84, DESKW = 64, DOOR = 32;
+const WALL0 = WALL; // the back wall's height; Focus rooms have a lower one (F.WALL)
 // The break room draws the kitchen along its wall (the old kitchen room, too).
 const KITCHEN = (mood) => !mood || mood === 'kitchen' || mood === 'breakroom';
 const HEAD = 30; // room sign height, CSS pixels
@@ -121,8 +122,8 @@ const WALLS = {
   meeting: ['#34414f', '#2d3844', '#536a7c'], lounge: ['#46394a', '#3b2f3f', '#6b5670'], copy: ['#3f4250', '#353845', '#5f6378'],
   server: ['#2a2d3c', '#232532', '#454a62'], library: ['#463a34', '#3a2f2a', '#6a584c'], supply: ['#39443f', '#303a35', '#566a60'],
 };
-function wallBand(ctx, W, theme) {
-  const T = WALLS[theme] || WALLS.task;
+function wallBand(ctx, W, theme, wl) {
+  const T = WALLS[theme] || WALLS.task, WALL = wl || WALL0;
   R(ctx, 0, 0, W, WALL, T[0]);
   R(ctx, 0, 0, W, 3, '#24212e'); R(ctx, 0, 3, W, 1, mix(T[0], '#000000', 0.3));
   for (let x = 14; x < W; x += 28) R(ctx, x, 4, 1, WALL - 10, T[1]);
@@ -135,8 +136,9 @@ function wallBand(ctx, W, theme) {
 // Side walls and the low front wall; drawn over everything in the room. The door faces the corridor: in the
 // front wall for a room above it, in the back wall for a room below it (whose front wall is then the outside
 // wall, with its windows).
-function frame(ctx, W, H, door, doorL, garden) {
-  const wall = garden ? '#3f6a3a' : '#2a2937', edge = garden ? '#5f8f4f' : '#46455e';
+// wl: a lower back wall (Focus), whose front wall is inside the building: no windows in it.
+function frame(ctx, W, H, door, doorL, garden, wl) {
+  const wall = garden ? '#3f6a3a' : '#2a2937', edge = garden ? '#5f8f4f' : '#46455e', WALL = wl || WALL0;
   for (const left of [true, false]) {
     const x = left ? 0 : W - FR;
     R(ctx, x, 0, FR, H, wall);
@@ -147,7 +149,7 @@ function frame(ctx, W, H, door, doorL, garden) {
   R(ctx, 0, H - BOTTOM, W, BOTTOM, wall); R(ctx, FR, H - BOTTOM, W - 2 * FR, 1, edge); R(ctx, 0, H - 1, W, 1, '#1d1c28');
   // Doorways are DOOR wide (a person fits with room to spare), framed in wood so they read at a glance.
   if (door === 'top') {
-    if (!garden) for (let x = 12; x < W - 34; x += 42) { R(ctx, x, H - BOTTOM + 1, 26, 4, '#1d1c28'); R(ctx, x + 1, H - BOTTOM + 2, 24, 2, '#9fd8f5'); R(ctx, x + 1, H - BOTTOM + 2, 24, 1, '#e6f6ff'); R(ctx, x + 12, H - BOTTOM + 2, 1, 2, '#1d1c28'); }
+    if (!garden && !wl) for (let x = 12; x < W - 34; x += 42) { R(ctx, x, H - BOTTOM + 1, 26, 4, '#1d1c28'); R(ctx, x + 1, H - BOTTOM + 2, 24, 2, '#9fd8f5'); R(ctx, x + 1, H - BOTTOM + 2, 24, 1, '#e6f6ff'); R(ctx, x + 12, H - BOTTOM + 2, 1, 2, '#1d1c28'); }
     const dx = doorL - (DOOR >> 1);
     R(ctx, dx - 4, 0, DOOR + 8, WALL + 1, '#1d1c28');
     // the opening: the corridor beyond, its mat at the sill
@@ -182,6 +184,33 @@ function wallSet(b, x0, cw, kind, sky, seed) {
     // beside a door in the back wall: small things in the middle of the cell, clear of the doorway
     case 6: picture(b, m - 20, 11, seed); plant(b, m + 2, base, 1); break;
     default: picture(b, m - 34, 9, seed); picture(b, m - 12, 15, seed + 1); filing(b, m + 12, base);
+  }
+}
+// The low back wall of a Focus room (F.WALL high): flat things hung on it, all inside their own cell and
+// clear of the doorway (da..db); a small plant in front of it only where nobody walks along it (back: the
+// room's walkway runs along this wall).
+function wallLow(b, x0, cw, kind, sky, seed, da, db, back) {
+  const m = x0 + (cw >> 1);
+  const put = (a, w, draw) => { if (a >= x0 + 4 && a + w <= x0 + cw - 4 && (a + w + 2 <= da || a - 2 >= db)) draw(a); };
+  switch (kind) {
+    case 0: put(m - 27, 54, (a) => windowPane(b, a, 6, 54, 15, sky, seed)); break;
+    case 1: put(m - 27, 34, (a) => corkboard(b, a, 5, seed)); if (!back) put(m + 9, 14, (a) => plant(b, a, F.WALL + 3, 1)); break;
+    case 2: put(m - 19, 38, (a) => whiteboard(b, a, 4, seed)); break;
+    case 3: put(m - 24, 18, (a) => picture(b, a, 8, seed)); put(m + 4, 13, (a) => clock(b, a, 8)); break;
+    default: put(m - 22, 20, (a) => poster(b, a, 2, seed)); put(m + 4, 18, (a) => picture(b, a, 9, seed + 1));
+  }
+}
+// A spare cell of a Focus room: the same kinds of things as decorCell, sized to a narrow cell and standing
+// on the floor beside the desks, clear of the walkway (in front of the desks, or along the back wall).
+function decorLow(b, f, s, seed) {
+  const m = s.cellX + (s.cw >> 1), base = s.base;
+  switch (s.decor) {
+    case 'lounge': rug(b, m - 26, base - 12, 52, 16, '#a8563e'); couch(b, f, m - 20, base, 40, '#3f8f86'); break;
+    case 'plants': rug(b, m - 26, base - 2, 52, 6, '#4f6a5a'); plant(f, m - 26, base, 0); plant(f, m - 7, base + 2, 2); plant(f, m + 10, base, 1); break;
+    case 'shelf': bookcase(f, m - 22, base, seed, 26, 4); plant(f, m + 8, base + 2, 1); break;
+    case 'printer': printer(f, m - 26, base); plant(f, m + 10, base + 2, 2); break;
+    case 'files': filing(f, m - 22, base); filing(f, m, base, '#8a8f6a'); break;
+    default: rug(b, m - 26, base - 10, 52, 14, '#5a4b90'); beanbag(b, f, m - 12, base, '#e07a5f'); beanbag(b, f, m + 12, base + 2, '#f2c94a');
   }
 }
 
@@ -243,16 +272,18 @@ const DECOR = ['lounge', 'plants', 'shelf', 'printer', 'files', 'bean'];
 function taskLayout(d, cw, rows) {
   const occ = d.occ, seed = hash(d.key);
   const cols = d.cols, n = Math.min(occ.length, cols);
-  const W = cols * cw, H = roomH(rows);
+  // Focus gives the room's own size (its cells fill the column) and a lower back wall with the desks closer to it
+  const W = d.wpx || cols * cw, H = d.hpx || roomH(rows), WL = d.wall || WALL, DT = d.dtop || 56;
   const cells = [];
   const r = rng(seed), pickAt = Math.floor(r() * DECOR.length), wallAt = Math.floor(r() * 5);
   for (let i = 0; i < cols; i++) {
-    const cellX = i * cw, cellY = WALL;
+    const cellX = i * cw, cellY = WL;
     if (i < n) {
       const o = occ[i], w = o.w, h = o.h || null;
       const id = h ? h.id : w.id, flip = ((hash(String(id)) >> 3) & 1) === 1;
-      const x0 = cellX + ((cw - DESKW) >> 1), top = cellY + 56;
-      const s = { cellX, cellY, cw, top, x0, flip, side: flip ? 'L' : 'R', px: flip ? x0 + 19 : x0 + DESKW - 19, mx: flip ? x0 + DESKW - 16 : x0 + 16 };
+      // (a Focus desk is a little narrower, so more of them fit across the column)
+      const dw = d.wall ? 56 : DESKW, x0 = cellX + ((cw - dw) >> 1), top = cellY + DT;
+      const s = { cellX, cellY, cw, top, x0, dw, flip, side: flip ? 'L' : 'R', px: flip ? x0 + 19 : x0 + dw - 19, mx: flip ? x0 + dw - 16 : x0 + 16 };
       s.lead = !h; s.kid = h ? null : w; s.owner = w; s.id = id; s.state = h ? h.state : w.state;
       s.look = lookOf(s.id); s.label = h ? h.desc : nameLabel(w, cw, 'Desk'); s.helper = h; s.seed = hash(String(s.id)); s.act = {};
       const pn = h ? null : w.person, age = pn && pn.since ? Date.now() - pn.since : 0;
@@ -260,7 +291,7 @@ function taskLayout(d, cw, rows) {
       s.vip = !h && !!(w.rank && w.rank.vip);
       s.role = pn ? pn.role : ''; s.tier = age > 7 * 864e5 ? 2 : age > 3 * 864e5 ? 1 : 0;
       cells.push(s);
-    } else cells.push({ decor: d.style === 'junior' ? 'bean' : d.style === 'exec' ? 'lounge' : DECOR[(pickAt + i) % DECOR.length], cellX, cellY, cw });
+    } else cells.push({ decor: d.style === 'junior' ? 'bean' : d.style === 'exec' ? 'lounge' : DECOR[(pickAt + i) % DECOR.length], cellX, cellY, cw, base: cellY + DT + 28 });
   }
   // wall: a window somewhere, different things in the other cells (an executive gets windows all along)
   const walls = [];
@@ -270,9 +301,11 @@ function taskLayout(d, cw, rows) {
     // the back wall faces the corridor: no windows on it, and the two cells beside the door keep it clear
     for (let c = 0; c < cols; c++) if (walls[c] === 0) walls[c] = [2, 5, 4, 1][c % 4];
     const at = Math.round((d.doorL || 0) / cw);
-    for (const c of [at - 1, at]) if (c >= 0 && c < cols) walls[c] = 6;
+    if (!d.wall) for (const c of [at - 1, at]) if (c >= 0 && c < cols) walls[c] = 6;
   }
-  return { W, H, cw, cols, rows, seed, desks: cells, walls, style: d.style || '', cozy: d.preset === 'cozy' };
+  // Focus: what hangs on the low wall keeps clear of a doorway in it (da..db)
+  const da = d.wall && d.door === 'top' ? d.doorL - (DOOR >> 1) - 4 : -1, db = da < 0 ? -1 : da + DOOR + 8;
+  return { W, H, cw, cols, rows, seed, desks: cells, walls, style: d.style || '', cozy: d.preset === 'cozy', wall: WL, dtop: DT, low: !!d.wall, da, db, back: !!d.wall && d.door === 'top' };
 }
 
 // "Mira · Lore keeper" where the desk's cell has room for it, or just "Mira"; a star for long-serving people.
@@ -427,6 +460,7 @@ export class Floor {
     this.sized = true;
     this.width = width; this.height = height; this.zoom = zoom;
     this.clearWalkers(); // their canvases were for the old size
+    if (this.focus) this.plan = null; // (Focus picks its scale afresh for the new size)
     this.relayout();
     this.poke();
   }
@@ -443,7 +477,10 @@ export class Floor {
     if (floor && floor.workers) for (const w of floor.workers) PEOPLE.set(w.id, w);
     if (!same) { this.memo.clear(); this.memos = {}; this.clearWalkers(); this.mePos = null; }
     this.relayout();
-    if (same) this.migrate(old, sig !== this.sig);
+    // Focus re-scaled for a newcomer: whoever was seated stays seated (now elsewhere), the newcomers still come
+    // up in the elevator; the walkers on their way start over where they belong
+    if (same && this.rescaled) { this.clearWalkers(); const kept = new Map(); for (const [id, s] of this.seats) if (old.has(id)) kept.set(id, s); this.migrate(kept, false); }
+    else if (same) this.migrate(old, sig !== this.sig);
     this.poke();
   }
 
@@ -453,10 +490,16 @@ export class Floor {
     const floor = this.floor;
     if (!floor) { for (const c of this.cards.values()) this.drop(c); this.cards.clear(); for (const cv of this.corrs) cv.remove(); this.corrs = []; this.seats = new Map(); this.clearWalkers(); this.root.style.height = '0px'; return; }
     const prev = this.plan, keepU = prev && prev.preset === this.preset && prev.floorId === floor.id && !!prev.focus === !!this.focus ? prev.U : 0;
-    const plan = (this.focus ? planFocus : planOffice)(floor, { preset: this.preset, vw: this.width, vh: this.height, keepU });
+    // Focus fills the column's width exactly: the width inside its scrollbar's gutter, at the plan's own scale
+    const wrap = this.root.parentElement, inside = wrap && wrap.clientWidth ? wrap.clientWidth - 32 : this.width;
+    const same = !!prev && !!prev.focus && prev.floorId === floor.id;
+    const plan = this.focus ? planFocus(floor, { preset: this.preset, vw: Math.max(160, Math.min(this.width, inside)), vh: this.height, zoom: this.zoom, keepS: same ? prev.S : 0 })
+      : planOffice(floor, { preset: this.preset, vw: this.width, vh: this.height, keepU });
     plan.floorId = floor.id;
+    // a new scale or width moves everything: the walkers' canvases and positions belong to the old one
+    this.rescaled = same && !!plan.focus && (prev.S !== plan.S || prev.W !== plan.W);
     const fit = plan.fit;
-    const S = this.zoom || clamp(Math.floor(fit * 16) / 16, 0.4, 3);
+    const S = plan.S || this.zoom || clamp(Math.floor(fit * 16) / 16, 0.4, 3);
     this.S = S; SCALE = S; this.plan = plan;
     const cw = CW;
     const want = plan.rooms;
@@ -482,13 +525,15 @@ export class Floor {
       c.el.className = `room k-${d.kind}${d.style ? ' s-' + d.style : ''}${d.mood ? ' m-' + d.mood : ''}${d.me ? ' s-me' : ''}${d.cols === 1 ? ' narrow' : ''}`;
       let memo = null;
       if (d.kind === 'break') { memo = this.memos[d.key] || (this.memos[d.key] = new Map()); }
-      const L = c.layout = d.kind === 'task' ? taskLayout(d, cw, 1) : d.kind === 'boss' ? bossLayout(d, cw, 1) : d.kind === 'break' ? breakLayout(d.people, cw, d.cols, memo, MOODS[d.mood].pods, d.mood) : { W: d.wpx || d.cols * cw, H: roomH(1), cw, rows: 1, seed: hash(d.key) };
+      const L = c.layout = d.kind === 'task' ? taskLayout(d, d.cw || cw, 1) : d.kind === 'boss' ? bossLayout(d, cw, 1) : d.kind === 'break' ? breakLayout(d.people, cw, d.cols, memo, MOODS[d.mood].pods, d.mood) : { W: d.wpx || d.cols * cw, H: d.hpx || roomH(1), cw, rows: 1, seed: hash(d.key) };
       if (c.cv.width !== L.W || c.cv.height !== L.H) { c.cv.width = L.W; c.cv.height = L.H; c.bgSig = null; }
       c.cv.style.width = L.W * S + 'px'; c.cv.style.height = L.H * S + 'px';
       Object.assign(c.el.style, { width: L.W * S + 'px', left: d.x * S + 'px', top: (d.y - HEADA) * S + 'px' });
       const isBreak = d.kind === 'break';
-      // the strip people walk along inside the room, and the door onto the corridor
-      const lane = isBreak ? d.y + WALL + 94 : d.y + L.H - BOTTOM - 5;
+      // the strip people walk along inside the room, and the door onto the corridor (in Focus a room below its
+      // corridor is walked along its back wall, from the doorway in it)
+      const back = d.focus && d.door === 'top', hh = d.focus ? F.HALL : HALL;
+      const lane = isBreak ? d.y + WALL + 94 : back ? d.y + F.WALL + 7 : d.y + L.H - BOTTOM - 5;
       nav.rect(d.x + FR + 6, lane - 6, L.W - 2 * FR - 12, 11);
       if (isBreak) {
         nav.rect(d.x + FR + 6, d.y + WALL + 9, L.W - 2 * FR - 12, 11);
@@ -501,27 +546,38 @@ export class Floor {
       }
       L.door = d.door; L.doorL = d.doorL;
       if (d.door === 'bottom') nav.rect(d.x + d.doorL - 9, lane - 6, 18, d.hall + 16 - (lane - 6));
-      else nav.rect(d.x + d.doorL - 8, d.hall + HALL - 14, 16, (isBreak ? d.y + WALL + 20 : lane + 5) - (d.hall + HALL - 14));
+      else nav.rect(d.x + d.doorL - 8, d.hall + hh - 14, 16, (isBreak ? d.y + WALL + 20 : lane + 5) - (d.hall + hh - 14));
       this.header(c); heads.push(c);
       this.pillsFor(c);
       c.el.classList.toggle('sel', this.isSelected(c));
       sig += `|${d.key}@${d.x},${d.y},${L.W}`;
       if (isBreak) { for (const sp of L.spots) seats.set(sp.id, { id: sp.id, kind: 'pod', x: d.x + sp.x, y: d.y + sp.top + 56, side: sp.side, sx: d.x + sp.sx, clip: d.y + sp.clip, c0: d.x + sp.pod.cx - 40, c1: d.x + sp.pod.cx + 40, lane, key: d.key, person: true }); continue; }
       // you start (and come back to) reception: you have no office, you walk the floor
-      if (d.kind === 'lobby') { this.elev = { x: d.x + 24, y: d.y + WALL + 10 }; nav.rect(d.x + 18, d.y + WALL + 6, 12, lane - (d.y + WALL + 6)); this.lobby = d; this.home = { x: d.x + d.doorL, y: lane }; }
+      if (d.kind === 'lobby') {
+        // (the Focus lobby's elevator is in its back wall at the right, on the walk from the doorway)
+        if (d.focus) this.elev = { x: d.x + L.W - 19, y: lane };
+        else { this.elev = { x: d.x + 24, y: d.y + WALL + 10 }; nav.rect(d.x + 18, d.y + WALL + 6, 12, lane - (d.y + WALL + 6)); }
+        this.lobby = d; this.home = { x: d.x + d.doorL, y: lane };
+      }
       if (d.me) this.home = { x: d.x + d.doorL, y: lane };
       if (d.pm) this.pmSeat = { id: 'boss:' + d.floor.id, x: d.x + L.cx, y: d.y + L.top + 16, lane, sx: d.x + L.cx, person: true };
       if (d.kind !== 'task') continue;
-      for (const s of L.desks) if (!s.decor) seats.set(s.id, { id: s.id, kind: 'desk', x: d.x + s.px, y: d.y + s.py + 16, side: true, sx: clamp(d.x + (s.flip ? s.x0 - 10 : s.x0 + DESKW + 10), d.x + FR + 9, d.x + L.W - FR - 9), clip: d.y + s.top - 1, c0: d.x + s.x0 - 8, c1: d.x + s.x0 + DESKW + 8, lane, key: d.key, lead: s.lead, state: s.state, person: !!s.kid });
+      for (const s of L.desks) if (!s.decor) seats.set(s.id, { id: s.id, kind: 'desk', x: d.x + s.px, y: d.y + s.py + 16, side: true, sx: clamp(d.x + (s.flip ? s.x0 - 10 : s.x0 + s.dw + 10), d.x + FR + 9, d.x + L.W - FR - 9), clip: d.y + s.top - 1, c0: d.x + s.x0 - 8, c1: d.x + s.x0 + s.dw + 8, lane, key: d.key, lead: s.lead, state: s.state, person: !!s.kid });
     }
     // the corridors, and the cross-corridor that joins them on a big floor
-    for (const h of plan.halls) nav.rect(OUT + 4, h.y + 8, plan.W - 2 * OUT - 8, HALL - 14);
-    if (plan.halls.length > 1) { const a = plan.halls[0].y + 8, b = plan.halls[plan.halls.length - 1].y + HALL - 6; nav.rect(OUT + 6, a, SPW - OUT - 12, b - a); }
+    if (plan.focus) {
+      // Focus: the thin corridors, and the stairway down the right between them
+      for (const h of plan.halls) nav.rect(F.OUT + 4, h.y + 6, plan.W - 2 * F.OUT - 8, F.HALL - 12);
+      if (plan.strip) for (const [a, b] of plan.strip.ys) nav.rect(plan.strip.x + 3, a - 6, plan.strip.w - 6, b - a + 12);
+    } else {
+      for (const h of plan.halls) nav.rect(OUT + 4, h.y + 8, plan.W - 2 * OUT - 8, HALL - 14);
+      if (plan.halls.length > 1) { const a = plan.halls[0].y + 8, b = plan.halls[plan.halls.length - 1].y + HALL - 6; nav.rect(OUT + 6, a, SPW - OUT - 12, b - a); }
+    }
     this.nav = nav; this.seats = seats; this.sig = sig;
-    this.halls(plan);
+    if (plan.focus) this.hallsFocus(plan); else this.halls(plan);
     const rs = this.root.style;
     rs.width = plan.W * S + 'px'; rs.height = plan.H * S + 'px';
-    rs.marginLeft = Math.max(0, Math.floor((this.width - plan.W * S) / 2)) + 'px';
+    rs.marginLeft = plan.focus ? '0px' : Math.max(0, Math.floor((this.width - plan.W * S) / 2)) + 'px';
     rs.setProperty('--frame', FR * S + 'px'); rs.setProperty('--hz', String(S / 2)); rs.setProperty('--hh', HEADA * S + 'px');
     const tiny = S < 1.7;
     this.root.classList.toggle('tiny', tiny);
@@ -542,7 +598,7 @@ export class Floor {
     if (!el) { el = this.hireEl = document.createElement('div'); el.className = 'hiring'; }
     if (el.parentNode !== this.root) this.root.appendChild(el);
     el.hidden = false; el.textContent = 'Hiring: ' + h.name;
-    el.style.left = (this.lobby.x + 4) * this.S + 'px'; el.style.top = (this.lobby.y + WALL + 50) * this.S + 'px';
+    el.style.left = (this.lobby.x + 4) * this.S + 'px'; el.style.top = (this.lobby.y + (this.lobby.focus ? Math.min(F.WALL + 42, this.lobby.hpx - 24) : WALL + 50)) * this.S + 'px';
   }
 
   // The list behind the "Out of office" board: the idle people who went home. A name opens that thread.
@@ -557,7 +613,12 @@ export class Floor {
     }
     if (el.parentNode !== this.root) this.root.appendChild(el);
     el.innerHTML = `<div class="oobh">Out of office · ${out.length}</div>` + out.map((w) => `<button data-id="${esc(w.id)}" title="${esc(w.title || '')}">${esc((w.person && w.person.name) || w.title || 'Someone')}<span>${esc((w.person && w.person.roleLabel) || '')}</span></button>`).join('');
-    el.style.left = (this.lobby.x + 40) * this.S + 'px'; el.style.top = (this.lobby.y + 34) * this.S + 'px';
+    const S = this.S, lb = this.lobby;
+    if (lb.focus) {
+      // the Focus lobby is at the bottom: the list opens upward from its board when there is room above it
+      const y = (lb.y + F.WALL + 20) * S, x = Math.max(0, Math.min((lb.x + 6) * S, this.plan.W * S - 200));
+      Object.assign(el.style, { left: x + 'px', top: y >= 240 ? '' : y + 22 + 'px', bottom: y >= 240 ? this.plan.H * S - y + 4 + 'px' : '' });
+    } else Object.assign(el.style, { left: (lb.x + 40) * S + 'px', top: (lb.y + 34) * S + 'px', bottom: '' });
     el.hidden = false;
   }
 
@@ -626,6 +687,59 @@ export class Floor {
     for (let y = 30; y < H - 40; y += 90) { R(c, 1, y, 3, 34, '#9fd8f5'); R(c, 3, y, 1, 34, '#e6f6ff'); }
     // where a corridor crosses, the floor carries on
     for (const h of plan.halls.slice(1, -1)) { floorOf(c, OUT, h.y - y0, SPW - OUT, HALL); R(c, OUT + 8, h.y - y0, 19, HALL, run[0]); }
+  }
+
+  // Focus: a thin corridor between each pair of rows (the doors of both face it), and the stairway down the
+  // right between one corridor and the next. Each is its own canvas covering only its own floor, and all it
+  // draws stays inside it: nothing here is ever cut off by a room or by another corridor, and nothing stands
+  // where people walk (one plant at a corridor's far end, when no door is near it).
+  hallsFocus(plan) {
+    const S = this.S, W = plan.W, HH = F.HALL, O = F.OUT, segs = plan.strip ? plan.strip.ys : [], n = plan.halls.length + segs.length;
+    while (this.corrs.length > n) this.corrs.pop().remove();
+    const get = (i) => { let cv = this.corrs[i]; if (!cv) { cv = document.createElement('canvas'); cv.className = 'corr'; this.root.insertBefore(cv, this.root.firstChild); this.corrs[i] = cv; } return cv; };
+    const cozy = plan.preset === 'cozy';
+    const run = cozy ? ['#7a4a3a', '#a86c58', '#8a5848'] : ['#4c3f6b', '#7a6aa6', '#5d4f82'];
+    const floorOf = (ctx, x, y, w, h) => (cozy ? planks(ctx, x, y, w, h, 7) : tiles(ctx, x, y, w, h, '#6a6c84', '#62647c'));
+    plan.halls.forEach((h, i) => {
+      const cv = get(i), doors = h.rooms.map((r) => [r.x + r.doorL, r.door === 'top']);
+      Object.assign(cv.style, { left: '0px', top: h.y * S + 'px', width: W * S + 'px', height: HH * S + 'px' });
+      const sig = `f|${W}|${doors.join(';')}|${plan.preset}|${!!plan.strip}`;
+      if (cv._sig === sig) return;
+      cv._sig = sig; cv.width = W; cv.height = HH;
+      const ctx = cv.getContext('2d');
+      R(ctx, 0, 0, W, HH, '#2a2937');
+      floorOf(ctx, O, 0, W - 2 * O, HH);
+      R(ctx, O + 6, 9, W - 2 * O - 12, 11, run[0]); R(ctx, O + 6, 9, W - 2 * O - 12, 1, run[1]); R(ctx, O + 6, 19, W - 2 * O - 12, 1, run[1]);
+      for (let x = O + 12; x < W - O - 14; x += 14) { R(ctx, x, 13, 5, 1, run[2]); R(ctx, x + 1, 15, 3, 1, run[2]); }
+      const g = ctx.createLinearGradient(0, 0, 0, 6);
+      g.addColorStop(0, 'rgba(12,8,22,0.4)'); g.addColorStop(1, 'rgba(12,8,22,0)');
+      ctx.fillStyle = g; ctx.fillRect(O, 0, W - 2 * O, 6);
+      // a mat at every door: under the rooms above, and over the rooms below
+      const hw = (DOOR >> 1) + 3;
+      for (const [dx, below] of doors) {
+        const y = below ? HH - 5 : 0;
+        R(ctx, dx - hw, y, 2 * hw, 5, '#2c2a3a'); R(ctx, dx - hw + 1, y + 1, 2 * hw - 2, 3, below ? '#4f7a6a' : '#8a5a4a');
+        for (let x = dx - hw + 2; x < dx + hw - 2; x += 3) R(ctx, x, y + 1, 1, 3, below ? '#6fa08c' : '#a36c58');
+      }
+      if (!doors.some(([dx]) => dx - hw < O + 26)) plant(ctx, O + 4, HH - 3, 1);
+      // the end walls (plain: nothing sticks out of the building)
+      R(ctx, 0, 0, O, HH, '#2a2937'); R(ctx, O - 1, 0, 1, HH, '#46455e');
+      R(ctx, W - O, 0, O, HH, '#2a2937'); R(ctx, W - O, 0, 1, HH, '#46455e');
+    });
+    segs.forEach(([a, b], k) => {
+      const cv = get(plan.halls.length + k), x = plan.strip.x, sw = plan.strip.w, w = W - x, H = b - a;
+      Object.assign(cv.style, { left: x * S + 'px', top: a * S + 'px', width: w * S + 'px', height: H * S + 'px' });
+      const sig = `s|${w}|${sw}|${H}|${plan.preset}`;
+      if (cv._sig === sig) return;
+      cv._sig = sig; cv.width = w; cv.height = H;
+      const c = cv.getContext('2d');
+      R(c, 0, 0, w, H, '#2a2937');
+      floorOf(c, 0, 0, sw, H);
+      // a narrow runner with treads: the stairs between the floors' corridors
+      R(c, 3, 0, sw - 6, H, run[0]); R(c, 3, 0, 1, H, run[1]); R(c, sw - 4, 0, 1, H, run[1]);
+      for (let y = 4; y < H - 3; y += 6) R(c, 4, y, sw - 8, 1, run[2]);
+      R(c, 0, 0, 1, H, '#46455e'); R(c, sw, 0, 1, H, '#46455e');
+    });
   }
 
   isSelected(c) {
@@ -699,8 +813,10 @@ export class Floor {
     }
     if (d.kind === 'lobby') {
       // a one-cell lobby has only the wall beside the elevator: the board says it short
-      const n = this.plan && this.plan.out ? this.plan.out.length : 0, short = L.W < 120;
-      html += `<button class="oob${n ? '' : ' none'}" style="left:${44 * S}px;top:${6 * S}px;max-width:${(L.W - 47) * S}px" title="${short ? `Out of office: ${n}. ` : ''}${d.small ? 'Idle and finished people go home; they come back by the elevator when their thread is active again' : 'Idle people beyond what the idle rooms seat go home; they come back by the elevator when their thread is active again'}">${short ? `Out: ${n}` : `Out of office: ${n}`}</button>`;
+      // (in Focus it stands on the lobby's floor, below the walk from the doorway to the elevator)
+      const n = this.plan && this.plan.out ? this.plan.out.length : 0, short = d.focus ? (L.W - 12) * S < 112 : L.W < 120;
+      const at = d.focus ? `left:${6 * S}px;top:${(F.WALL + 20) * S}px;max-width:${(L.W - 12) * S}px` : `left:${44 * S}px;top:${6 * S}px;max-width:${(L.W - 47) * S}px`;
+      html += `<button class="oob${n ? '' : ' none'}" style="${at}" title="${short ? `Out of office: ${n}. ` : ''}${d.small ? 'Idle and finished people go home; they come back by the elevator when their thread is active again' : 'Idle people beyond what the idle rooms seat go home; they come back by the elevator when their thread is active again'}">${short ? `Out: ${n}` : `Out of office: ${n}`}</button>`;
     }
     const sig = html + S;
     if (c.pills._html !== sig) { c.pills.innerHTML = html; c.pills._html = sig; }
@@ -1061,7 +1177,7 @@ export class Floor {
 
   statics(c, sky) {
     const L = c.layout, d = c.data;
-    const sig = `${L.W}x${L.H}|${sky.k}|${d.kind}|${d.what || ''}|${d.style || ''}${d.preset || ''}${d.pm ? 'pm' : ''}${d.mood || ''}${d.door}${d.doorL}|${d.kind === 'task' ? L.desks.map((s) => s.decor || s.id + s.flip + s.role + s.tier).join(',') : d.kind === 'break' ? L.pods.map((p) => p.kind).join(',') : ''}`;
+    const sig = `${L.W}x${L.H}|${sky.k}|${d.kind}|${d.focus ? 'F' : ''}|${d.what || ''}|${d.style || ''}${d.preset || ''}${d.pm ? 'pm' : ''}${d.mood || ''}${d.door}${d.doorL}|${d.kind === 'task' ? L.desks.map((s) => s.decor || s.id + s.flip + s.role + s.tier).join(',') : d.kind === 'break' ? L.pods.map((p) => p.kind).join(',') : ''}`;
     if (c.bgSig === sig) {
       // Same picture, new layout object (every data update makes one): carry over what drawing it worked out.
       const prev = c.statL;
@@ -1079,35 +1195,38 @@ export class Floor {
     L.marks = [];
     collect(L.marks);
     if (d.kind === 'task') {
-      wallBand(b, L.W, 'task');
+      const WL = L.wall, DT = L.dtop;
+      wallBand(b, L.W, 'task', WL);
       // the floor says who sits here: wood for an executive, carpet for seniors, bright carpet for juniors
-      if (L.style === 'exec' || L.cozy) planks(b, 0, WALL, L.W, L.H - WALL, L.seed);
-      else if (L.style === 'senior') carpet(b, 0, WALL, L.W, L.H - WALL, '#4a5068');
-      else if (L.style === 'junior') { carpet(b, 0, WALL, L.W, L.H - WALL, '#4f6f8f'); for (let x = 10, i = 0; x < L.W - 30; x += 46, i++) rug(b, x, WALL + 70 + (i % 3) * 4, 26, 12, ['#e8574f', '#f2c94a', '#5cc06b', '#dc68ae'][i % 4]); }
-      else bricks(b, 0, WALL, L.W, L.H - WALL, L.seed);
-      if (L.style === 'exec') rug(b, 8, WALL + 62, L.W - 16, 26, '#8a3540');
-      L.walls.forEach((k, i) => wallSet(b, i * L.cw, L.cw, k, sky, L.seed + i * 13));
+      if (L.style === 'exec' || L.cozy) planks(b, 0, WL, L.W, L.H - WL, L.seed);
+      else if (L.style === 'senior') carpet(b, 0, WL, L.W, L.H - WL, '#4a5068');
+      else if (L.style === 'junior') { carpet(b, 0, WL, L.W, L.H - WL, '#4f6f8f'); for (let x = 10, i = 0; x < L.W - 30; x += 46, i++) rug(b, x, WL + DT + 14 + (i % 3) * 4, 26, 12, ['#e8574f', '#f2c94a', '#5cc06b', '#dc68ae'][i % 4]); }
+      else bricks(b, 0, WL, L.W, L.H - WL, L.seed);
+      if (L.style === 'exec') rug(b, 8, WL + DT + 6, L.W - 16, 26, '#8a3540');
+      // (the last cell of a Focus room takes the pixels its width does not divide evenly)
+      L.walls.forEach((k, i) => (L.low ? wallLow(b, i * L.cw, i === L.cols - 1 ? L.W - i * L.cw : L.cw, k, sky, L.seed + i * 13, L.da, L.db, L.back) : wallSet(b, i * L.cw, L.cw, k, sky, L.seed + i * 13)));
       for (const s of L.desks) {
-        if (s.decor) { decorCell(b, f, s, L.seed); continue; }
-        R(b, s.x0 - 2, s.top + 22, DESKW + 4, 6, 'rgba(14,10,24,0.28)');
+        if (s.decor) { (L.low ? decorLow : decorCell)(b, f, s, L.seed); continue; }
+        const dw = s.dw;
+        R(b, s.x0 - 2, s.top + 22, dw + 4, 6, 'rgba(14,10,24,0.28)');
         chairBack(b, s.px, s.top + 2);
-        deskFront(f, s.x0, s.top, DESKW);
-        if (s.vip) { const nx = s.x0 + (DESKW >> 1) - 9; R(f, nx - 1, s.top + 4, 20, 7, INK); R(f, nx, s.top + 5, 18, 5, '#e8b93a'); R(f, nx, s.top + 5, 18, 1, '#ffe58a'); R(f, nx + 3, s.top + 7, 12, 1, '#7a5a12'); }
+        deskFront(f, s.x0, s.top, dw);
+        if (s.vip) { const nx = s.x0 + (dw >> 1) - 9; R(f, nx - 1, s.top + 4, 20, 7, INK); R(f, nx, s.top + 5, 18, 5, '#e8b93a'); R(f, nx, s.top + 5, 18, 1, '#ffe58a'); R(f, nx + 3, s.top + 7, 12, 1, '#7a5a12'); }
         keyboard(f, s.px, s.top);
         s.screen = monitorFrame(f, s.mx, s.top);
         // the tools of their trade (or, with no role, the usual mug or plant); long-serving people have a trophy
-        const used = s.role && roleProps(f, s.role, s.flip ? s.x0 + DESKW - 10 : s.x0 + 2, s.flip ? s.x0 : s.x0 + DESKW - 8, s.top);
-        s.mug = used ? null : deskItems(f, s.x0, s.top, DESKW, s.side, s.seed);
+        const used = s.role && roleProps(f, s.role, s.flip ? s.x0 + dw - 10 : s.x0 + 2, s.flip ? s.x0 : s.x0 + dw - 8, s.top);
+        s.mug = used ? null : deskItems(f, s.x0, s.top, dw, s.side, s.seed);
         if (s.tier) trophy(f, s.mx + 6, s.top - 27, s.tier);
       }
     } else if (d.kind === 'boss') { bossStatics(b, f, L, sky); if (d.pm) kanban(b, 6, 6); }
     else if (d.kind === 'break') breakStatics(b, f, L, sky, d.mood);
-    else if (d.kind === 'lobby') lobbyStatics(b, f, L, sky);
+    else if (d.kind === 'lobby') (d.focus ? lobbyLow : lobbyStatics)(b, f, L, sky);
     else amenityStatics(b, f, L, d.what, sky);
     collect(null);
     // an empty shared room with no machine in it only has its clock to move
     c.still = d.kind !== 'task' && d.kind !== 'boss' && d.kind !== 'break' && d.what !== 'server' && !L.marks.some((m) => m.k === 'steam' || m.k === 'led');
-    frame(f, L.W, L.H, d.door, d.doorL, d.mood === 'garden');
+    frame(f, L.W, L.H, d.door, d.doorL, d.mood === 'garden', d.focus ? F.WALL : 0);
   }
 
   drawCard(c, sky) {
@@ -1575,6 +1694,25 @@ function lobbyStatics(b, f, L, sky) {
   box(f, dx, top, dw, 8, '#b07a4e', '#d09a68', '#8a5634'); box(f, dx, top + 8, dw, 16, '#8a5634', '#a86c42', '#6a3f26'); R(f, dx + 4, top + 12, dw - 8, 1, '#6a3f26'); R(f, dx + 4, top + 18, dw - 8, 1, '#6a3f26');
   R(f, dx + 6, top - 9, 12, 9, INK); R(f, dx + 7, top - 8, 10, 6, '#7fe0c4'); R(f, dx + dw - 12, top - 5, 6, 5, '#f4f1e8'); R(f, dx + dw - 11, top - 7, 1, 2, '#e0564d'); R(f, dx + dw - 8, top - 8, 1, 3, '#5cc06b');
   plant(f, W - 22, H - BOTTOM - 2, 2); plant(b, 46, base + 6, 1);
+}
+
+// The Focus lobby, at the bottom of the plan below its corridor: the doorway in the back wall at the left, the
+// elevator at the right of it, the walk between them along the wall; plants in the front corners, where
+// nobody walks; the "Out of office" board (HTML) on the floor between.
+function lobbyLow(b, f, L, sky) {
+  const W = L.W, H = L.H, WL = F.WALL, ex = W - 32;
+  wallBand(b, W, 'task', WL);
+  tiles(b, 0, WL, W, H - WL, '#d9d2c2', '#c4cfc9');
+  rug(b, ex, WL + 2, 26, 14, '#8a3540');
+  // the elevator, its floor light and call button
+  R(b, ex, 2, 26, 29, INK); R(b, ex + 1, 3, 24, 28, '#8d93a8'); R(b, ex + 2, 7, 10, 24, '#b9bfd2'); R(b, ex + 14, 7, 10, 24, '#b9bfd2'); R(b, ex + 12, 7, 2, 24, '#5d6178');
+  R(b, ex + 3, 8, 2, 22, '#dfe4f2'); R(b, ex + 15, 8, 2, 22, '#dfe4f2'); R(b, ex + 9, 3, 8, 3, '#1c2a1c'); R(b, ex + 12, 4, 2, 1, '#74dc96');
+  R(b, ex - 5, 13, 3, 6, INK); R(b, ex - 4, 14, 1, 1, '#ffd34d'); R(b, ex - 4, 16, 1, 1, '#7a7f96');
+  // a wide lobby (alone in its row) has room for the sign and a clock between the doorway and the elevator
+  if (ex >= 110) { neon(b, 52, 10, 'PIXEL HQ', '#ffb86b'); if (ex - 22 > 100) clock(b, ex - 22, 8); }
+  // (a short lobby, alone in its row, keeps its left corner for the board)
+  if (H >= 100) plant(f, FR + 3, H - BOTTOM - 1, 1);
+  plant(f, W - FR - 17, H - BOTTOM - 1, 2);
 }
 
 // 24 by 18. With nobody playing it runs its attract mode: a slow marquee.

@@ -353,6 +353,9 @@ details.steps ol { list-style: none; margin: 0; padding: 0 8px 8px 8px; }
 .pmh small { color: var(--cl-faint); font-size: 12px; }
 .ph .bacts { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-left: 52px; }
 .ph .bacts:empty { display: none; }
+.pmback { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 6; background: #2c84db; color: #fff; border: 0; border-radius: 16px; padding: 7px 16px; font: 600 13px/1 system-ui, sans-serif; cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+.pmback:hover { background: #3a92e8; }
+.pmback[hidden] { display: none; }
 .bossbar { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; padding: 6px 18px 8px; border-bottom: 1px solid var(--cl-line); color: var(--cl-dim); font-size: 13px; flex-shrink: 0; }
 .bossbar b { color: var(--cl-text); }
 .bhint { margin-left: auto; color: var(--cl-faint); font-size: 12px; }

@@ -219,8 +219,10 @@ function resize() { office.resize($('wrap').offsetWidth - 32, zoom, $('wrap').of
 // re-plan the floor a moment after the window stops changing shape
 let resizeT = 0, resized = false;
 new ResizeObserver(() => { if (!resized) { resized = true; resize(); return; } clearTimeout(resizeT); resizeT = setTimeout(resize, 140); }).observe($('wrap'));
-$('zIn').onclick = () => { zoom = Math.min(4, Math.round(((zoom || office.scale) + 0.5) * 2) / 2); localStorage.setItem('hq.zoom', zoom); resize(); };
-$('zOut').onclick = () => { zoom = Math.max(0.5, Math.round(((zoom || office.scale) - 0.5) * 2) / 2); localStorage.setItem('hq.zoom', zoom); resize(); };
+// Focus keeps a zoom of its own (by default it fits the column: its own scale, see planFocus in layout.js)
+const zkey = () => (focus.on ? 'hq.zoomF' : 'hq.zoom');
+$('zIn').onclick = () => { zoom = Math.min(4, Math.round(((zoom || office.scale) + 0.5) * 2) / 2); localStorage.setItem(zkey(), zoom); resize(); };
+$('zOut').onclick = () => { zoom = Math.max(0.5, Math.round(((zoom || office.scale) - 0.5) * 2) / 2); localStorage.setItem(zkey(), zoom); resize(); };
 // the floor plan to draw: a picker beside the zoom buttons
 {
   const sel = document.createElement('select'); sel.id = 'layoutSel'; sel.title = 'Office layout';
@@ -229,7 +231,7 @@ $('zOut').onclick = () => { zoom = Math.max(0.5, Math.round(((zoom || office.sca
   sel.onchange = () => { localStorage.setItem('hq.layout', sel.value); office.setPreset(sel.value); sel.blur(); };
   $('pause').after(sel);
 }
-$('zFit').onclick = () => { zoom = 0; localStorage.removeItem('hq.zoom'); resize(); };
+$('zFit').onclick = () => { zoom = 0; localStorage.removeItem(zkey()); resize(); };
 $('pause').onclick = () => { office.paused = !office.paused; $('pause').classList.toggle('on', office.paused); $('pause').title = office.paused ? 'Resume animation' : 'Pause animation'; };
 
 applyTextSize();
@@ -356,6 +358,7 @@ const focus = initFocus({
   button: $('focusBtn'),
   onToggle(on) {
     office.setFocus(on); // the floor keeps only the teams at work, or shows the whole office again
+    zoom = Number(localStorage.getItem(zkey())) || 0; resize(); // each layout has its own zoom
     if (on) syncFocus();
     else { if (!panel.id) panel.close(); bossPanel.close(); } // back to the classic layout: a thread stays open, the chat closes
     for (const p of [panel, bossPanel]) if (p.id) { const h = p.$('head'); if (h) h._html = null; p.refresh(); } // the close buttons come and go
@@ -363,6 +366,7 @@ const focus = initFocus({
   },
 });
 office.focus = focus.on; // before the first plan: no data has come in yet
+zoom = Number(localStorage.getItem(zkey())) || 0;
 
 // In the desktop app the window has no title bar of its own: the top bar is it (style.css, main.js).
 if (/Electron\//.test(navigator.userAgent)) document.body.classList.add('app');

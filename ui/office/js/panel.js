@@ -14,6 +14,16 @@ const IS_ELECTRON = /Electron\//.test(navigator.userAgent);
 // The project page on claude.ai, cut down to the project manager's own chat: no claude.ai sidebar, no
 // threads side panel (the office is where the threads are), no project title bar (our own slim header
 // above it has the name and a "···" menu). Matched by role and label, not class names.
+// Runs inside the claude.ai page: a click on a thread link is reported (console) instead of followed.
+const THREAD_HOOK = `(() => { if (window.__phqHook) return; window.__phqHook = 1;
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest && e.target.closest('a[href*="thread="]');
+    if (!a) return;
+    let id = null; try { id = new URL(a.href, location.href).searchParams.get('thread'); } catch {}
+    if (!id) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    console.log('pixelhq:thread:' + id);
+  }, true); })()`;
 const BOSS_CSS = `
 aside[aria-label="Sidebar"], [role="separator"][aria-label="Resize sidebar"], button[aria-label*="idebar"],
 button[aria-label^="Toggle side panel"], .tiles-shell > :not(:first-child), .dframe-pane:not(.dframe-pane-primary),
@@ -157,11 +167,36 @@ export class Panel {
       // The chat stays the project manager's: a thread clicked in it opens in the office's right panel.
       // Only links you click: the page's own moves while it loads are left alone, and it never loops.
       let readyAt = 0, lastJump = 0;
-      web.addEventListener('did-finish-load', () => { readyAt = Date.now(); });
+      const home = web.getAttribute('src') || '';
+      const chan =(/\/project\/([\w-]+)/.exec(home) || [])[1] || '';
+      const goHome = () => { try { web.loadURL(chatUrl || home); } catch {} };
+      // Thread links are caught before claude.ai handles them (it would swap the chat for the thread).
+      web.addEventListener('dom-ready', () => { web.executeJavaScript(THREAD_HOOK).catch(() => {}); });
+      web.addEventListener('console-message', (e) => {
+        const m = /^pixelhq:thread:([\w-]+)$/.exec(e.message || '');
+        if (!m) return;
+        lastJump = Date.now();
+        if (!this.openThread(m[1])) try { web.loadURL(home + (home.includes('?') ? '&' : '?') + 'thread=' + m[1]); } catch {}
+      });
+      // Away from the chat (a thread, the threads list): a button brings it back.
+      const back = document.createElement('button');
+      back.className = 'pmback'; back.hidden = true; back.textContent = '↩ Back to the project chat';
+      back.addEventListener('click', goHome);
+      this.root.appendChild(back);
+      let chatUrl = '';
+      const track = (u) => { try { const x = new URL(u); back.hidden = !chatUrl || (x.origin + x.pathname + x.search) === chatUrl; } catch {} };
+      web.addEventListener('did-navigate', (e) => track(e.url));
+      web.addEventListener('did-finish-load', () => {
+        readyAt = Date.now();
+        try { const x = new URL(web.getURL()); if (!chatUrl && chan && x.pathname.endsWith('/' + chan) && !x.search.includes('thread=')) chatUrl = x.origin + x.pathname + x.search; } catch {}
+        track(web.getURL());
+      });
       web.addEventListener('did-navigate-in-page', (e) => {
-        if (!e.isMainFrame || !readyAt || Date.now() - readyAt < 4000 || Date.now() - lastJump < 2000) return;
+        if (!e.isMainFrame) return;
+        track(e.url);
+        if (!readyAt || Date.now() - readyAt < 4000 || Date.now() - lastJump < 2000) return;
         const m = /[?&]thread=([\w-]+)/.exec(e.url || '');
-        if (m && this.openThread(m[1])) { lastJump = Date.now(); try { if (web.canGoBack()) web.goBack(); } catch {} }
+        if (m && this.openThread(m[1])) { lastJump = Date.now(); goHome(); }
       });
     }
     if (w.isBoss) this.learnName(w.floor);
@@ -616,6 +651,7 @@ export class Panel {
     const isProject = f.kind === 'project' && f.id !== 'chan_unknown';
     const c = f.counts || {}, need = (c.question || 0) + (c.stuck || 0) + (c.review || 0);
     return `
+      ${IS_ELECTRON && isProject ? '<button class="mi2" data-act="pmhome"><span>Back to the project chat</span><small>if a link took it somewhere else</small></button><hr>' : ''}
       <div class="pmh"><b>${esc(isProject || f.id === 'chan_unknown' ? f.name : 'Freelancers')}</b><small>${f.active || 0} on this floor · ${c.working || 0} working · ${need} need you · ${(c.cafeteria || 0) + (c.done || 0)} on a break</small></div>
       ${isProject || f.href ? '<hr>' : ''}
       ${isProject ? '<button class="mi2" data-act="hire"><span>Hire</span><small>someone for a new thread</small></button>' : ''}
@@ -660,6 +696,7 @@ export class Panel {
     const w = this.getWorker(this.id);
     switch (a.dataset.act) {
       case 'close': this.close(); break;
+      case 'pmhome': { const wv = this.$('web'); if (wv) try { wv.loadURL(wv.getAttribute('src')); } catch {} break; }
       case 'menu': {
         if (!menu || !w) break;
         if (!menu.hidden) { menu.hidden = true; break; }
