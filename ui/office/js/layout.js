@@ -1,7 +1,7 @@
 // The floor plan: a real small office. A wide main corridor with rooms on both sides whose doors face it: the
 // rooms above have their door in the bottom wall, the rooms below in their top wall. The elevator opens into a
 // reception at the head of the corridor. A big floor gets more wings (corridor plus two rows of rooms), joined
-// by a cross-corridor down the left. Rooms by rank: your office, the project manager's, a private office for
+// by a cross-corridor down the left. Rooms by rank: your office, the coordinator's, a private office for
 // each expert or VIP, shared offices for seniors, one open-plan room for staff (teams side by side), a corner
 // for juniors; then one break room, and now and then a small useful room (copy, supplies, servers, library)
 // to square a row off. Everything is in art pixels.
@@ -52,7 +52,7 @@ export function planOffice(floor, { preset = 'open', vw = 1400, vh = 800, keepU 
   const isPM = floor.kind === 'project' && floor.id !== 'chan_unknown';
 
   // the rooms in the order you meet them walking in from the elevator
-  // You have no office: you walk the floor. The project manager (the project's main chat) gets the big one.
+  // You have no office: you walk the floor. The coordinator (the project's main chat) gets the big one.
   const seq = [{ key: 'lobby', kind: 'lobby', what: 'lobby', cols: 2, floor }];
   if (isPM) seq.push({ key: 'boss', kind: 'boss', pm: true, floor, cols: 3, grow: 1 });
   for (const w of desk.filter(isExec).sort(byNeed)) { const occ = unit(w, 2); seq.push({ key: 'ex:' + w.id, kind: 'task', style: 'exec', occ, w, cols: Math.max(2, occ.length), title: 'Executive office', grow: 1 }); }
@@ -192,7 +192,7 @@ function placeRows(best, preset) {
 }
 
 // ---------- Focus: only the work, by team ----------
-// In Focus the project manager is the column on the left, so the floor keeps only what is at work: one
+// In Focus the coordinator is the column on the left, so the floor keeps only what is at work: one
 // cubicle room per team with anyone at a desk, and a small elevator lobby at the bottom. No boss's office,
 // no break room, no small rooms. Idle and finished people take the elevator out (the lobby's board lists
 // them). The plan is dense and fills the column's width exactly: rows of rooms in pairs facing one thin

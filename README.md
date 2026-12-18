@@ -45,7 +45,7 @@ Click anyone to read their thread. Press <kbd>N</kbd> to jump to the next one wh
 
 ## Features
 
-- **A live floor plan.** Each project is a floor: the project manager's office, offices for the top agents, open-plan desks and a break room, along a corridor. New hires arrive by elevator, people who finish walk to the break room, and the ones idle for hours leave the building until their thread wakes up.
+- **A live floor plan.** Each project is a floor: the coordinator's office, offices for the top agents, open-plan desks and a break room, along a corridor. New hires arrive by elevator, people who finish walk to the break room, and the ones idle for hours leave the building until their thread wakes up.
 - **Ranks you can see.** Model and effort show in the outfit: Opus and Fable badges, a blazer for senior, a sharp suit for expert, cat-ear hoodies for juniors, robots for ultracode sessions, a gold nameplate for your starred threads.
 - **A cast with personality.** Over 160 characters with names, looks, a bio and a favourite break activity. They come back for new jobs. Rename, restyle or promote anyone.
 - **The thread, right there.** The side panel shows the session the way the Claude app does: messages, steps, its checklist, helper agents, and questions with their options. Turn on *Details* to see every tool call.

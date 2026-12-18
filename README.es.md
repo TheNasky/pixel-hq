@@ -45,7 +45,7 @@ Hacé clic en cualquiera para leer su hilo. Apretá <kbd>N</kbd> para ir al sigu
 
 ## Funciones
 
-- **Un plano vivo.** Cada proyecto es un piso: la oficina del project manager, oficinas para los mejores agentes, escritorios en planta abierta y una sala de descanso, sobre un pasillo. Las nuevas contrataciones llegan en ascensor, quienes terminan caminan a la sala de descanso, y los que llevan horas sin hacer nada se van del edificio hasta que su hilo vuelve a arrancar.
+- **Un plano vivo.** Cada proyecto es un piso: la oficina del coordinator, oficinas para los mejores agentes, escritorios en planta abierta y una sala de descanso, sobre un pasillo. Las nuevas contrataciones llegan en ascensor, quienes terminan caminan a la sala de descanso, y los que llevan horas sin hacer nada se van del edificio hasta que su hilo vuelve a arrancar.
 - **Rangos a la vista.** El modelo y el esfuerzo se ven en la ropa: insignias de Opus y Fable, saco para senior, traje impecable para expert, buzos con orejas de gato para juniors, robots para las sesiones ultracode y una placa dorada para tus hilos destacados.
 - **Un elenco con personalidad.** Más de 160 personajes con nombre, aspecto, bio y actividad favorita en el break. Vuelven para nuevos trabajos. Renombrá, cambiá el look o ascendé a quien quieras.
 - **El hilo, ahí mismo.** El panel lateral muestra la sesión como la app de Claude: mensajes, pasos, su checklist, agentes ayudantes y preguntas con sus opciones. Activá *Details* para ver cada llamada a herramientas.

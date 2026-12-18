@@ -20,7 +20,7 @@ export function openSettings() {
       <div class="sbody">
         <div class="srow"><span><b>Staff directory</b><small>Everyone who works here: portraits, ranks, who is busy and who is free. Edit a name, bio, tier or look, and see what each look means.</small></span>
           <span class="sin"><button class="btn" data-cast>Open the directory</button></span></div>
-        <div class="srow"><span><b>Text size</b><small>Threads, the project manager's chat, Activity and these menus. <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>−</kbd> work anywhere in the office, <kbd>Ctrl</kbd>+<kbd>0</kbd> goes back to normal.</small></span>
+        <div class="srow"><span><b>Text size</b><small>Threads, the coordinator's chat, Activity and these menus. <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>−</kbd> work anywhere in the office, <kbd>Ctrl</kbd>+<kbd>0</kbd> goes back to normal.</small></span>
           <span class="sin tz"><button class="btn sm" data-tz="-1" title="Smaller">A−</button><b data-tzv>${pct(textSize())}</b><button class="btn sm" data-tz="1" title="Bigger">A+</button></span></div>
         <label class="srow"><span><b>Break room after</b><small>A session that finished, with nothing for you, walks to the break room after this long (or as soon as you've read it).</small></span>
           <span class="sin"><input type="number" min="1" max="240" data-k="cafeteriaMin" value="${s.cafeteriaMin}"> min</span></label>

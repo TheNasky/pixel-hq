@@ -809,7 +809,7 @@ export class Floor {
         }
       }
     } else if (d.kind === 'boss') {
-      if (!d.me) html += pill(L.cx, L.top + 28, 'st-boss lead', '★', 'Project manager', 'boss:' + d.floor.id, d.floor.name, 90);
+      if (!d.me) html += pill(L.cx, L.top + 28, 'st-boss lead', '★', 'Coordinator', 'boss:' + d.floor.id, d.floor.name, 90);
     }
     if (d.kind === 'lobby') {
       // a one-cell lobby has only the wall beside the elevator: the board says it short
@@ -1377,7 +1377,7 @@ export class Floor {
   }
 }
 
-// The project manager's board: three columns of cards.
+// The coordinator's board: three columns of cards.
 function kanban(b, x, y) {
   R(b, x - 1, y - 1, 46, 30, INK); R(b, x, y, 44, 28, '#f4f1e8'); R(b, x, y, 44, 4, '#5d6178');
   R(b, x + 14, y + 4, 1, 24, '#cfcabb'); R(b, x + 29, y + 4, 1, 24, '#cfcabb');

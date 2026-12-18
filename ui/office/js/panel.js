@@ -11,18 +11,30 @@ import { textSize } from './textsize.js';
 
 const POSE_FOR = { working: ['type', 'left'], question: ['raise', 'open'], review: ['hold', 'happy'], stuck: ['slump', 'frown'], done: ['rest', 'happy'], cafeteria: ['sip', 'happy'], alumni: ['idle', 'normal'] };
 const IS_ELECTRON = /Electron\//.test(navigator.userAgent);
-// The project page on claude.ai, cut down to the project manager's own chat: no claude.ai sidebar, no
+// The project page on claude.ai, cut down to the coordinator's own chat: no claude.ai sidebar, no
 // threads side panel (the office is where the threads are), no project title bar (our own slim header
 // above it has the name and a "···" menu). Matched by role and label, not class names.
 // Runs inside the claude.ai page: a click on a thread link is reported (console) instead of followed.
+// claude.ai's thread links are spans with data-line-thread ("Title — Needs attention"), "View thread"
+// buttons (described by the title), plain mentions of a thread's title, and links with ?thread=.
+// A click the office can't place is let through (__phqPass) so claude.ai still opens it.
 const THREAD_HOOK = `(() => { if (window.__phqHook) return; window.__phqHook = 1;
   document.addEventListener('click', (e) => {
-    const a = e.target && e.target.closest && e.target.closest('a[href*="thread="]');
-    if (!a) return;
-    let id = null; try { id = new URL(a.href, location.href).searchParams.get('thread'); } catch {}
-    if (!id) return;
+    if (window.__phqPass) { window.__phqPass = 0; return; }
+    const t = e.target && e.target.closest ? e.target : null; if (!t) return;
+    let id = '', title = '', el = null;
+    const a = t.closest('a[href*="thread="]');
+    if (a) { el = a; try { id = new URL(a.href, location.href).searchParams.get('thread') || ''; } catch {} }
+    const line = !el && t.closest('[data-line-thread]');
+    if (line) { el = line; const v = line.getAttribute('data-line-thread') || ''; if (/^[\\w-]{6,}$/.test(v)) id = v; title = line.textContent; }
+    const vb = !el && t.closest('button');
+    if (vb && /^\\s*View thread\\s*$/.test(vb.textContent || '')) { el = vb; const d = document.getElementById(vb.getAttribute('aria-describedby') || ''); title = d ? d.textContent : ''; }
+    const sp = !el && t.closest('[role="button"]');
+    if (sp && (window.__phqTitles || []).includes((sp.textContent || '').trim().toLowerCase())) { el = sp; title = sp.textContent; }
+    if (!el || (!id && !title)) return;
+    if (!el.id) el.id = 'phq' + Math.random().toString(36).slice(2);
     e.preventDefault(); e.stopImmediatePropagation();
-    console.log('pixelhq:thread:' + id);
+    console.log('pixelhq:open:' + JSON.stringify({ id, title: String(title || '').replace(/[\\u0000-\\u001f\\ue000-\\uf8ff]/g, '').trim().slice(0, 200), el: el.id }));
   }, true); })()`;
 const BOSS_CSS = `
 aside[aria-label="Sidebar"], [role="separator"][aria-label="Resize sidebar"], button[aria-label*="idebar"],
@@ -102,15 +114,16 @@ function simpleGroups(groups) {
 
 // ---------- the panel ----------
 export class Panel {
-  constructor(root, { getWorker, getFloor, getAccount, getPrefs, getNeeds, getRoles, openNext, openThread, onClose, post, side = 'right', isFocus, blank }) {
+  constructor(root, { getWorker, getFloor, getAccount, getPrefs, getNeeds, getRoles, openNext, openThread, floorTitles, onClose, post, side = 'right', isFocus, blank }) {
     this.openThread = openThread || (() => false);
+    this.floorTitles = floorTitles || (() => []);
     // Focus mode: no close button, and closing leaves a calm empty column (blank() gives its html).
     this.isFocus = isFocus || (() => false); this.blank = blank || (() => '');
     // The "···" menu closes on any click outside it.
     document.addEventListener('click', (e) => { const m = this.$('pmenu'); if (m && !m.hidden && !(e.target.closest && e.target.closest('.pmenu, [data-act="menu"]'))) m.hidden = true; });
     // Get the voice-typing helper ready as the pointer nears the mic, so the press answers at once.
     root.addEventListener('pointerover', (e) => { if (!this.micWarm && e.target.closest && e.target.closest('.mic')) { this.micWarm = true; fetch('/office/dictate?warm=1', { method: 'POST' }).catch(() => {}); } });
-    // Two of these: the project manager's chat docks on the left, a thread on the right, side by side.
+    // Two of these: the coordinator's chat docks on the left, a thread on the right, side by side.
     this.side = side; this.wvar = side === 'left' ? '--bw' : '--pw'; this.wkey = side === 'left' ? 'hq.bw' : 'hq.pw'; this.bodyClass = side === 'left' ? 'boss-open' : 'panel-open';
     this.getRoles = getRoles || (() => []);
     Object.assign(this, { root, getWorker, getFloor, getAccount, getPrefs, getNeeds: getNeeds || (() => []), openNext: openNext || (() => false), onClose, post });
@@ -164,7 +177,7 @@ export class Panel {
     const web = w.isBoss && this.$('web');
     if (web) {
       web.addEventListener('dom-ready', () => { try { web.insertCSS(BOSS_CSS).catch(() => {}); web.setZoomFactor(textSize()); } catch {} });
-      // The chat stays the project manager's: a thread clicked in it opens in the office's right panel.
+      // The chat stays the coordinator's: a thread clicked in it opens in the office's right panel.
       // Only links you click: the page's own moves while it loads are left alone, and it never loops.
       let readyAt = 0, lastJump = 0;
       const home = web.getAttribute('src') || '';
@@ -173,14 +186,21 @@ export class Panel {
       // Thread links are caught before claude.ai handles them (it would swap the chat for the thread).
       web.addEventListener('dom-ready', () => { web.executeJavaScript(THREAD_HOOK).catch(() => {}); });
       web.addEventListener('console-message', (e) => {
-        const m = /^pixelhq:thread:([\w-]+)$/.exec(e.message || '');
+        const m = /^pixelhq:open:(\{.*\})$/.exec(e.message || '');
         if (!m) return;
+        let j = {}; try { j = JSON.parse(m[1]); } catch { return; }
         lastJump = Date.now();
-        if (!this.openThread(m[1])) try { web.loadURL(home + (home.includes('?') ? '&' : '?') + 'thread=' + m[1]); } catch {}
+        // Opened in the middle column; one the office doesn't have is let through to claude.ai.
+        if (!this.openThread(j.id, j.title)) web.executeJavaScript(`window.__phqPass = 1; document.getElementById(${JSON.stringify(String(j.el || ''))})?.click();`).catch(() => {});
       });
+      // The thread titles on this floor, so plain mentions of one are caught too.
+      const titles = () => { try { web.executeJavaScript(`window.__phqTitles = ${JSON.stringify(this.floorTitles ? this.floorTitles() : [])};`).catch(() => {}); } catch {} };
+      web.addEventListener('dom-ready', titles);
+      clearInterval(this._titlesTimer);
+      this._titlesTimer = setInterval(() => { if (web.isConnected) titles(); else clearInterval(this._titlesTimer); }, 15000);
       // Away from the chat (a thread, the threads list): a button brings it back.
       const back = document.createElement('button');
-      back.className = 'pmback'; back.hidden = true; back.textContent = '↩ Back to the project chat';
+      back.className = 'pmback'; back.hidden = true; back.textContent = '↩ Back to the coordinator chat';
       back.addEventListener('click', goHome);
       this.root.appendChild(back);
       let chatUrl = '';
@@ -535,7 +555,7 @@ export class Panel {
           const body = long
             ? `<details class="clip" data-d="${d}" ${this.open.has(d) ? 'open' : ''}><summary><div class="md clipped">${md(e.text)}</div><span class="clipbtn">Show all</span></summary><div class="md">${md(e.text)}</div></details>`
             : `<div class="md">${md(e.text)}</div>`;
-          return `<div class="m boss"><div class="bb"><div class="mn"><b>Project manager</b><span>${label}</span><time>${timeOf(e.at)}</time></div>${body}</div></div>`;
+          return `<div class="m boss"><div class="bb"><div class="mn"><b>Coordinator</b><span>${label}</span><time>${timeOf(e.at)}</time></div>${body}</div></div>`;
         }
         if (e.who === 'claude') {
           const tag = !e.posted && this.details && g.k === 'msg' && this.t.groups.some((x) => x.k === 'msg' && x.e.posted) ? '<span class="mtag">internal</span>' : e.edited ? '<span class="mtag">edited</span>' : '';
@@ -624,10 +644,10 @@ export class Panel {
     const pm = f.boss && f.boss.person;
     const floorName = isProject || f.id === 'chan_unknown' ? f.name : 'Freelancers';
     const hiring = f.hiring && f.hiring.until > Date.now() ? `<span class="phire" title="Hired here: takes the next new thread on this floor">${esc(f.hiring.name)} is on the way</span>` : '';
-    // One slim bar, like a thread's: the project manager's portrait and name; the project, its numbers,
+    // One slim bar, like a thread's: the coordinator's portrait and name; the project, its numbers,
     // Hire, Edit look and Open in Claude are in "···".
     this.set('head', `<img class="pav" src="${portraitUrl(bossLook(f.id, this.getPrefs(), (f.boss && f.boss.rank) || null), 'read', 'normal', '#3a2a26')}" alt="" title="${esc(floorName)}">
-      <div class="pnt" title="${esc(pm && pm.bio ? `${pm.name}: ${pm.bio}` : floorName)}"><b>${esc(pm ? pm.name : floorName)}</b><span class="ptt pdim">${isProject ? 'Project manager' : 'No boss'}</span></div>
+      <div class="pnt" title="${esc(pm && pm.bio ? `${pm.name}: ${pm.bio}` : floorName)}"><b>${esc(pm ? pm.name : floorName)}</b><span class="ptt pdim">${isProject ? 'Coordinator' : 'No boss'}</span></div>
       <button class="pdots" data-act="menu" title="More: Hire, Edit look, Open in Claude" aria-label="More" aria-haspopup="menu">···</button>
       <span class="pfill"></span>${hiring}
       ${this.isFocus() ? '' : '<button class="x" data-act="close" title="Close (Esc)">✕</button>'}`);
@@ -646,12 +666,12 @@ export class Panel {
     if (el._html !== html && !el.contains(document.activeElement)) { el.innerHTML = html; el._html = html; }
   }
 
-  // The project manager's "···" menu: the project and its numbers, then what the old header's buttons did.
+  // The coordinator's "···" menu: the project and its numbers, then what the old header's buttons did.
   bossMenuHtml(f) {
     const isProject = f.kind === 'project' && f.id !== 'chan_unknown';
     const c = f.counts || {}, need = (c.question || 0) + (c.stuck || 0) + (c.review || 0);
     return `
-      ${IS_ELECTRON && isProject ? '<button class="mi2" data-act="pmhome"><span>Back to the project chat</span><small>if a link took it somewhere else</small></button><hr>' : ''}
+      ${IS_ELECTRON && isProject ? '<button class="mi2" data-act="pmhome"><span>Back to the coordinator chat</span><small>if a link took it somewhere else</small></button><hr>' : ''}
       <div class="pmh"><b>${esc(isProject || f.id === 'chan_unknown' ? f.name : 'Freelancers')}</b><small>${f.active || 0} on this floor · ${c.working || 0} working · ${need} need you · ${(c.cafeteria || 0) + (c.done || 0)} on a break</small></div>
       ${isProject || f.href ? '<hr>' : ''}
       ${isProject ? '<button class="mi2" data-act="hire"><span>Hire</span><small>someone for a new thread</small></button>' : ''}
@@ -958,7 +978,7 @@ function vipStar(w) {
   return `<button class="pvipstar${on ? ' on' : ''}${p.vip ? ' kept' : ''}" data-act="vip" title="${esc(tip)}" aria-pressed="${p.vip}">${on ? '★' : '☆'}</button>`;
 }
 
-// ---------- hiring, from the project manager's office ----------
+// ---------- hiring, from the coordinator's office ----------
 const HIRE_FAIL = {
   signin: 'Sign in to claude.ai in the window that just opened (once for this account), then hire again.',
   noapp: 'Hiring is done by the Pixel HQ desktop app. Open it, then try again.',

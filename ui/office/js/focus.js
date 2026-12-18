@@ -1,4 +1,4 @@
-// Focus mode: three columns under the top bar. The project manager's chat on the left, the selected
+// Focus mode: three columns under the top bar. The coordinator's chat on the left, the selected
 // thread beside it, the floor on the right. The two borders drag; widths are kept as shares of the
 // window, so they follow it when it changes size. The floor re-lays itself out to what is left (its
 // ResizeObserver in app.js); picking a thread never changes a width, so it never moves the floor.

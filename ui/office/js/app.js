@@ -178,7 +178,7 @@ const office = new Floor($('floor'), {
     const w = workerById(target.id);
     if (!w) { tip.hidden = true; return; }
     if (w.isBoss) {
-      tip.innerHTML = `<div class="tt">${esc(w.floor.kind === 'project' ? w.floor.name : 'Freelancers')}</div><div class="ts boss">★ The project manager: this project's main chat · click to open it</div>`;
+      tip.innerHTML = `<div class="tt">${esc(w.floor.kind === 'project' ? w.floor.name : 'Freelancers')}</div><div class="ts boss">★ The coordinator: this project's main chat · click to open it</div>`;
     } else if (target.helper) {
       const h = target.helper;
       tip.innerHTML = `<div class="tt">${esc(h.desc)}</div><div class="ts ${h.state === 'working' ? 'working' : h.state === 'done' ? 'done' : 'stuck'}">Helper · ${esc(h.type)} · ${esc(h.state)} · ${ago(h.doneAt || h.at)}</div><div class="tw">Sent out by “${esc(w.title)}”. Click to read that thread.</div>`;
@@ -259,7 +259,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // ---------- panels ----------
-// Threads open on the right; the project manager's chat docks on the left, so both can be open side by side.
+// Threads open on the right; the coordinator's chat docks on the left, so both can be open side by side.
 const panelOpts = (side) => ({
   side,
   getWorker: (id) => workerById(id),
@@ -270,9 +270,15 @@ const panelOpts = (side) => ({
   getRoles: () => (model && model.roles) || [],
   openNext: () => openNextNeed(),
   // A thread link clicked inside the project chat: that thread opens on the right, the chat stays put.
-  openThread: (threadId) => {
+  // A thread clicked in the coordinator's chat: by its id when the link has one, else by its title
+  // (claude.ai writes "Title — Needs attention", so the clicked text starts with the title).
+  floorTitles: () => (((currentFloor(currentAccount()) || {}).workers) || []).map((x) => String(x.title || '').trim().toLowerCase()).filter(Boolean),
+  openThread: (threadId, title) => {
     const f = currentFloor(currentAccount());
-    const w = f && (f.workers || []).find((x) => String(x.link || '').includes('thread=' + threadId));
+    const ws = (f && f.workers) || [];
+    const t = String(title || '').trim().toLowerCase();
+    const w = (threadId && ws.find((x) => String(x.link || '').includes('thread=' + threadId)))
+      || (t && ws.filter((x) => x.title && t.startsWith(String(x.title).trim().toLowerCase())).sort((a, b) => b.title.length - a.title.length)[0]);
     if (w) { openPanel(w.id); return true; }
     return false;
   },
@@ -346,7 +352,7 @@ function openFromHash() {
 window.addEventListener('hashchange', openFromHash);
 
 // ---------- Focus mode ----------
-// The project manager's chat opens for the current floor by itself and follows floor and account
+// The coordinator's chat opens for the current floor by itself and follows floor and account
 // switches; the thread column shows the selected thread, or its empty state.
 function syncFocus() {
   if (!focus.on) return;

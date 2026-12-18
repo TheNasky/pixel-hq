@@ -80,6 +80,11 @@ function startOfficeServer(engine, { port = 8791, log = () => {}, dev = false, o
       }, () => { res.writeHead(500); res.end(); });
       return;
     }
+    if (debug && debug.peek && url.pathname === '/office/debug/peek') {
+      debug.peek().then((o) => { res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o)); },
+        (e) => { res.writeHead(500); res.end(String(e && e.message)); });
+      return;
+    }
     if (debug && debug.web && url.pathname === '/office/debug/web') {
       debug.web(url.searchParams.get('url') || '', url.searchParams.get('p') || '', Number(url.searchParams.get('w')) || 560).then((o) => {
         res.writeHead(o ? 200 : 404, { 'content-type': 'application/json', 'cache-control': 'no-store' }); res.end(JSON.stringify(o));

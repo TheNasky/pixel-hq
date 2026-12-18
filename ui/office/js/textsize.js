@@ -1,4 +1,4 @@
-// Text size for everything you read: thread panels, the project manager's chat (claude.ai, zoomed),
+// Text size for everything you read: thread panels, the coordinator's chat (claude.ai, zoomed),
 // the activity list, settings and hover cards. Kept per device. Ctrl + / Ctrl − / Ctrl 0 change it.
 export const TEXT_STEPS = [0.9, 1, 1.1, 1.2, 1.3, 1.45, 1.6];
 const KEY = 'hq.text';

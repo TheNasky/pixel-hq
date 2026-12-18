@@ -55,7 +55,11 @@ let tunnelStatus = { state: 'starting', detail: '' };
 
 const KIND_LABEL = { waiting: 'Waiting on you', feedback: 'Needs your eyes', quick: 'Quick answer', stuck: 'STUCK', working: 'Working', done: 'Done', info: 'Message' };
 
+// The old Notify feed (items sessions post through the connector, and their timed reminders): silent
+// unless config.json has "legacyFeedPopups": true. The office's own popups come from the sessions'
+// real state and replace them; posted items are still kept in the feed.
 function toast(item, info = {}) {
+  if (!cfg.legacyFeedPopups) return;
   item = store.byId(item.id) || item; // always the item as it is now
   reminders && reminders.notePopup();
   let title, body;
@@ -261,6 +265,9 @@ app.on('web-contents-created', (_e, wc) => {
   if (wc.getType() !== 'webview') return;
   wc.on('did-finish-load', () => log(`project chat loaded: ${wc.getURL().replace(/\?.*/, '')}`));
   wc.on('did-fail-load', (_e, code, desc, url, main) => { if (main) log(`project chat failed: ${code} ${desc}`); });
+  // Where the project chat goes (path and query only), to catch claude.ai changing how threads open.
+  wc.on('did-navigate-in-page', (_e, url, main) => { if (main) log(`project chat moved: ${String(url).replace(/^https:\/\/claude\.ai/, '')}`); });
+  wc.on('did-navigate', (_e, url) => log(`project chat went: ${String(url).replace(/^https:\/\/claude\.ai/, '')}`));
   wc.setWindowOpenHandler(({ url }) => {
     if (/^https:\/\/(claude\.ai|accounts\.google\.com|appleid\.apple\.com|login\.microsoftonline\.com)(\/|$)/.test(url)) {
       return { action: 'allow', overrideBrowserWindowOptions: { width: 520, height: 720, autoHideMenuBar: true, icon: nativeImage.createFromPath(ICON) } };
@@ -334,6 +341,23 @@ app.whenReady().then(async () => {
         },
         // An outline of a claude.ai page as the app's signed-in session sees it (element tree, sizes,
         // landmarks; no text), loaded in a hidden window: for fitting the project chat into the panel.
+        // The clickable things in the open project chat (tag, role, link, attribute names, short text):
+        // a fixed read-only script, for finding how its thread links work.
+        peek: async () => {
+          const wcs = require('electron').webContents.getAllWebContents().filter((w) => w.getType() === 'webview' && /^https:\/\/claude\.ai\//.test(w.getURL()));
+          const out = [];
+          for (const w of wcs) {
+            out.push(await w.executeJavaScript(`(() => {
+              const root = document.querySelector('.tiles-shell > :first-child') || document.body;
+              const els = [...root.querySelectorAll('a, button, [role="button"], [role="link"], [data-thread-id], [data-href]')];
+              return { url: location.pathname + location.search, items: els.slice(-60).map((e) => ({
+                tag: e.tagName.toLowerCase(), role: e.getAttribute('role') || '', href: e.getAttribute('href') || '',
+                attrs: [...e.attributes].map((a) => a.name).filter((n) => n !== 'class' && n !== 'style').join(' '),
+                cls: String(e.className || '').slice(0, 60), text: (e.textContent || '').trim().slice(0, 50) })) };
+            })()`).catch((e) => ({ error: String(e && e.message) })));
+          }
+          return out;
+        },
         web: async (url, partition, width = 560) => {
           if (!/^https:\/\/claude\.ai\//.test(url) || !/^persist:claude-[\w-]+$/.test(partition)) return null;
           const w = new BrowserWindow({ show: false, width: Math.max(360, Math.min(1600, width | 0)), height: 900, webPreferences: { partition, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
