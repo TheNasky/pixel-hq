@@ -1,0 +1,72 @@
+{
+  "name": "pixel-hq",
+  "productName": "Pixel HQ",
+  "version": "1.0.0-beta.1",
+  "private": true,
+  "description": "A pixel-art office for your Claude Code agents. Reads local files only: zero tokens, nothing leaves your PC.",
+  "author": "TheNasky",
+  "license": "MIT",
+  "homepage": "https://github.com/TheNasky/pixel-hq#readme",
+  "repository": { "type": "git", "url": "https://github.com/TheNasky/pixel-hq.git" },
+  "bugs": { "url": "https://github.com/TheNasky/pixel-hq/issues" },
+  "keywords": ["claude", "claude-code", "pixel-art", "electron", "dashboard", "agents", "office"],
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "dev": "node --watch-path=src/office src/office/serve.js --port 8792 --dev --open",
+    "office": "node src/office/serve.js",
+    "state": "node src/office/cli.js",
+    "server": "node src/headless.js",
+    "demo": "node demo/serve-demo.js --port 8795",
+    "site": "node tools/build-site.js",
+    "site:serve": "node tools/build-site.js && node tools/serve-site.js --port 8796",
+    "capture": "electron tools/capture.js",
+    "icon": "node tools/make-icon.js",
+    "pack": "electron-builder --win --dir",
+    "dist": "electron-builder --win"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^3.25.76"
+  },
+  "devDependencies": {
+    "electron": "45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.thenasky.pixelhq",
+    "productName": "Pixel HQ",
+    "copyright": "Copyright (c) 2026 TheNasky",
+    "directories": { "output": "dist" },
+    "files": [
+      "package.json",
+      "src/**/*",
+      "ui/**/*",
+      "assets/**/*",
+      "!ui/office/{debug,sprites,lineup}.html",
+      "!ui/**/_*"
+    ],
+    "asarUnpack": ["assets/**"],
+    "win": {
+      "icon": "assets/hq.ico",
+      "target": [
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "portable", "arch": ["x64"] }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Pixel HQ",
+      "installerIcon": "assets/hq.ico",
+      "uninstallerIcon": "assets/hq.ico",
+      "artifactName": "Pixel-HQ-Setup-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Pixel-HQ-${version}-portable.${ext}"
+    }
+  }
+}

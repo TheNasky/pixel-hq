@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel HQ · a pixel-art office for your Claude Code agents</title>
+<meta name="description" content="Every Claude Code session gets a desk. See who is working, who needs you and who is stuck, at a glance. Open source, zero tokens, nothing leaves your PC.">
+<meta property="og:title" content="Pixel HQ · a pixel-art office for your Claude Code agents">
+<meta property="og:description" content="Every Claude Code session gets a desk. Zero tokens, nothing leaves your PC. Open source.">
+<meta property="og:image" content="https://pixelhq.vercel.app/og.png">
+  <meta property="og:url" content="https://pixelhq.vercel.app/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://pixelhq.vercel.app/og.png">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#16151d">
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="brand" href="#top" aria-label="Pixel HQ"><canvas id="logo" width="80" height="11"></canvas></a>
+  <nav class="links">
+    <a href="#features" data-i18n="nav.features">Features</a>
+    <a href="#how" data-i18n="nav.how">How it works</a>
+    <a href="#download" data-i18n="nav.download">Download</a>
+    <a class="gh" href="https://github.com/TheNasky/pixel-hq" rel="noopener">GitHub</a>
+  </nav>
+  <div class="lang" role="group" aria-label="Language">
+    <button data-lang="en" aria-pressed="true">EN</button><button data-lang="es" aria-pressed="false">ES</button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <span class="badge" data-i18n="hero.badge">Open source · Free · Windows</span>
+    <h1 class="px hero-title" data-s="10">Pixel HQ</h1>
+    <p class="lead" data-i18n="hero.lead">A pixel-art office for your Claude Code agents.</p>
+    <p class="sub" data-i18n="hero.sub">Every Claude Code session gets a desk and a name. See at a glance who is working, who has a question for you, who has something to show and who is stuck. It reads the files Claude already writes on your PC: zero tokens, nothing leaves your machine.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/TheNasky/pixel-hq/releases/latest" rel="noopener"><span class="ico">⬇</span><span data-i18n="hero.download">Download for Windows</span></a>
+      <a class="btn" href="https://github.com/TheNasky/pixel-hq" rel="noopener"><span class="ico">★</span><span data-i18n="hero.github">Star on GitHub</span></a>
+    </div>
+    <ul class="chips">
+      <li><i class="dot w"></i><span data-i18n="chip.tokens">Zero tokens</span></li>
+      <li><i class="dot c"></i><span data-i18n="chip.local">100% local</span></li>
+      <li><i class="dot r"></i><span data-i18n="chip.account">No account, no telemetry</span></li>
+      <li><i class="dot q"></i><span data-i18n="chip.mit">MIT license</span></li>
+    </ul>
+
+    <div class="monitor" id="demo">
+      <div class="bar">
+        <span class="leds"><i></i><i></i><i></i></span>
+        <span class="live"><i></i>LIVE DEMO</span>
+        <span class="bar-t" data-i18n="demo.bar">A made-up game studio, simulated in your browser. Nothing here is real.</span>
+        <a class="full" href="demo/index.html" target="_blank" rel="noopener" data-i18n="demo.full">Full screen ↗</a>
+      </div>
+      <iframe src="demo/index.html" title="Pixel HQ live demo" loading="eager"></iframe>
+    </div>
+    <p class="hint" data-i18n-html="demo.hint">Click anyone to read their thread. Press <kbd>N</kbd> for the next one who needs you.</p>
+  </section>
+
+  <section class="band" id="what">
+    <h2 class="px" data-s="4" data-i18n="what.h">Your agents at work</h2>
+    <p class="intro" data-i18n="what.p">Running ten Claude Code sessions at once is great, until you lose track of them. Pixel HQ turns them into an office you can read in one look.</p>
+    <div class="states">
+      <div class="st q"><b>?</b><h3 data-i18n="st.q.h">Needs you</h3><p data-i18n="st.q.p">Hand up: a question, a plan to approve, a permission to grant.</p></div>
+      <div class="st r"><b>!</b><h3 data-i18n="st.r.h">To review</h3><p data-i18n="st.r.p">Holding up a page: it finished something you should look at.</p></div>
+      <div class="st x"><b>X</b><h3 data-i18n="st.x.h">Stuck</h3><p data-i18n="st.x.p">Asleep at the desk: no progress for a while, or failing again and again.</p></div>
+      <div class="st w"><b>●</b><h3 data-i18n="st.w.h">Working</h3><p data-i18n="st.w.p">Typing away. Its checklist shows how far along it is.</p></div>
+      <div class="st c"><b>☕</b><h3 data-i18n="st.c.h">On a break</h3><p data-i18n="st.c.p">Done, nothing for you. Off to the break room for a coffee.</p></div>
+    </div>
+  </section>
+
+  <section class="band alt" id="features">
+    <h2 class="px" data-s="4" data-i18n="feat.h">Features</h2>
+    <p class="intro" data-i18n="feat.p">Built for people who run a whole team of agents every day.</p>
+    <div class="grid">
+      <article class="card"><span class="ic">▦</span><h3 data-i18n="f1.h">A live floor plan</h3><p data-i18n="f1.p">Projects become floors with offices, open-plan desks, a junior corner, a meeting room and a break room. New hires arrive by elevator.</p></article>
+      <article class="card"><span class="ic">★</span><h3 data-i18n="f2.h">Ranks you can see</h3><p data-i18n="f2.p">Model and effort show in the outfit: Opus and Fable badges, a blazer for senior, a sharp suit for expert, cat-ear hoodies for juniors, robots for ultracode.</p></article>
+      <article class="card"><span class="ic">☺</span><h3 data-i18n="f3.h">A cast with personality</h3><p data-i18n="f3.p">Over 160 characters with names, looks, bios and a favourite break activity. They come back for new jobs. Rename, restyle or promote anyone.</p></article>
+      <article class="card"><span class="ic">✉</span><h3 data-i18n="f4.h">The thread, right there</h3><p data-i18n="f4.p">Click a desk to read the session as the Claude app shows it: messages, steps, checklist, helper agents, and questions with their options.</p></article>
+      <article class="card"><span class="ic">N</span><h3 data-i18n="f5.h">Next one that needs you</h3><p data-i18n="f5.p">Press N to go through every ?, ! and X, across all your projects and accounts.</p></article>
+      <article class="card"><span class="ic">▣</span><h3 data-i18n="f6.h">Popups and tray</h3><p data-i18n="f6.p">A small card when a session starts needing you, a count on the taskbar icon and global hotkeys. All optional.</p></article>
+      <article class="card"><span class="ic">≡</span><h3 data-i18n="f7.h">Activity log</h3><p data-i18n="f7.p">What finished and what asked for you while you were away, newest first.</p></article>
+      <article class="card"><span class="ic">↩</span><h3 data-i18n="f8.h">Reply from the office</h3><p data-i18n="f8.p">Optional: answer a project thread from the panel, through claude.ai in the app's own signed-in window.</p></article>
+    </div>
+  </section>
+
+  <section class="band" id="how">
+    <h2 class="px" data-s="4" data-i18n="how.h">How it works</h2>
+    <p class="intro" data-i18n="how.p">No API keys, no plugins, no tokens. Claude Code and the Claude desktop app already keep a record of every session on your PC. Pixel HQ reads it.</p>
+    <ol class="steps">
+      <li><span class="n">1</span><h3 data-i18n="how1.h">Claude writes</h3><p data-i18n-html="how1.p">Session records from the Claude desktop app, live process files in <code>~/.claude/sessions</code> and transcripts in <code>~/.claude/projects</code>.</p></li>
+      <li><span class="n">2</span><h3 data-i18n="how2.h">Pixel HQ reads</h3><p data-i18n="how2.p">Every few seconds it checks what changed, reading only the start and the end of each transcript, and works out who is busy, waiting, done or stuck.</p></li>
+      <li><span class="n">3</span><h3 data-i18n="how3.h">The office draws</h3><p data-i18n-html="how3.p">A small server on <code>127.0.0.1</code> feeds the office, in its own window or in your browser.</p></li>
+    </ol>
+    <div class="privacy">
+      <h2 class="px" data-s="3" data-i18n="priv.h">Private by design</h2>
+      <ul>
+        <li data-i18n-html="priv.1"><b>Zero tokens.</b> It never calls a model.</li>
+        <li data-i18n-html="priv.2"><b>Read-only.</b> It never changes Claude's files.</li>
+        <li data-i18n-html="priv.3"><b>Local only.</b> The office listens on 127.0.0.1. No account, no telemetry, no analytics.</li>
+        <li data-i18n-html="priv.4"><b>Off by default.</b> The optional connector (your own Cloudflare tunnel, for cloud sessions) does nothing until you set it up.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="band alt" id="shots">
+    <h2 class="px" data-s="4" data-i18n="shots.h">Screenshots</h2>
+    <p class="intro" data-i18n="shots.p">All taken in demo mode, with a made-up studio.</p>
+    <div class="gallery">
+      <a href="media/office.png" target="_blank"><img src="media/office.png" alt="The office floor" loading="lazy"><span data-i18n="shot1">The floor: offices by rank, open plan, junior corner, break room</span></a>
+      <a href="media/thread.png" target="_blank"><img src="media/thread.png" alt="A thread with a question" loading="lazy"><span data-i18n="shot2">A thread that has a question for you</span></a>
+      <a href="media/floor2.png" target="_blank"><img src="media/floor2.png" alt="A second project" loading="lazy"><span data-i18n="shot3">Each project is its own floor</span></a>
+      <a href="media/activity.png" target="_blank"><img src="media/activity.png" alt="The Activity log" loading="lazy"><span data-i18n="shot4">Activity: what happened while you were away</span></a>
+    </div>
+  </section>
+
+  <section class="band" id="download">
+    <h2 class="px" data-s="4" data-i18n="dl.h">Get Pixel HQ</h2>
+    <p class="intro" data-i18n="dl.p">For Windows 10 and 11, with Claude Code sessions in the Claude desktop app.</p>
+    <div class="dl">
+      <a class="card big" href="https://github.com/TheNasky/pixel-hq/releases/latest" rel="noopener">
+        <span class="ic">⬇</span><h3 data-i18n="dl1.h">Installer</h3><p data-i18n="dl1.p">Installs for your user and lives in the tray. Recommended.</p><code>Pixel-HQ-Setup-*.exe</code>
+      </a>
+      <a class="card big" href="https://github.com/TheNasky/pixel-hq/releases/latest" rel="noopener">
+        <span class="ic">▣</span><h3 data-i18n="dl2.h">Portable</h3><p data-i18n="dl2.p">A single .exe, no install. Good for a quick look.</p><code>Pixel-HQ-*-portable.exe</code>
+      </a>
+      <div class="card big src">
+        <span class="ic">&lt;/&gt;</span><h3 data-i18n="dl3.h">From source</h3>
+<pre><code>git clone https://github.com/TheNasky/pixel-hq
+cd pixel-hq
+npm install
+npm start</code></pre>
+        <p data-i18n-html="dl3.p">No Claude on this PC? <code>npm run demo</code> runs this simulated office.</p>
+      </div>
+    </div>
+    <p class="note" data-i18n-html="dl.note"><b>Beta.</b> The .exe is not code-signed yet, so Windows SmartScreen may ask first: "More info", then "Run anyway". macOS, Linux and terminal-only sessions are on the roadmap.</p>
+  </section>
+</main>
+
+<footer class="foot">
+  <canvas id="logo2" width="80" height="11" aria-hidden="true"></canvas>
+  <p data-i18n-html="foot.1">MIT license · <a href="https://github.com/TheNasky/pixel-hq" rel="noopener">github.com/TheNasky/pixel-hq</a></p>
+  <p class="fine" data-i18n="foot.2">Pixel HQ is an independent open-source project. It is not affiliated with, endorsed by or sponsored by Anthropic. Claude and Claude Code are trademarks of Anthropic, PBC.</p>
+</footer>
+
+<script type="module" src="site.js"></script>
+</body>
+</html>

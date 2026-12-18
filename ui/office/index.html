@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel HQ</title>
+<link rel="icon" href="hq.png">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="floor.css">
+<link rel="stylesheet" href="reply.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><canvas id="logo" aria-label="Pixel HQ"></canvas><span class="tag">your Claude sessions, at work</span></div>
+  <div class="stats" id="stats"></div>
+  <div class="tr">
+    <div class="live" id="live" title="Live: updates every few seconds from files on this PC, no tokens used"><i></i>LIVE <b id="clock"></b></div>
+    <button class="acct" id="acctBtn"></button>
+  </div>
+</header>
+<nav class="tabs" id="tabs"></nav>
+<div class="tools">
+  <label class="search"><svg viewBox="0 0 16 16" width="14" height="14"><path d="M6.5 1a5.5 5.5 0 0 1 4.38 8.82l3.65 3.65-1.06 1.06-3.65-3.65A5.5 5.5 0 1 1 6.5 1zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z" fill="currentColor"/></svg><input id="q" placeholder="Find a desk…" autocomplete="off"></label>
+  <select id="stateFilter" title="Show only">
+    <option value="">All states</option>
+    <option value="needs">Needs you</option>
+    <option value="question">· Questions</option>
+    <option value="stuck">· Stuck</option>
+    <option value="review">· To review</option>
+    <option value="working">Working</option>
+    <option value="cafeteria">On a break</option>
+  </select>
+  <div class="zoom"><button id="zOut" title="Zoom out">−</button><button id="zFit" title="Fit to window">fit</button><button id="zIn" title="Zoom in">+</button></div>
+  <button id="pause" class="icon" title="Pause animation">❚❚</button>
+  <button id="activityBtn" class="actbtn" title="What changed lately, on every account">Activity<b id="actCount" hidden></b></button>
+  <button id="focusBtn" class="actbtn focusbtn">Focus</button>
+  <button id="settingsBtn" class="actbtn" title="Settings">⚙</button>
+  <div id="health" class="health" hidden></div>
+</div>
+<main id="wrap">
+  <div id="floor"></div>
+  <div id="empty" class="empty" hidden>Looking for Claude sessions on this PC…</div>
+</main>
+<aside id="panel" hidden></aside>
+<aside id="bosspanel" hidden></aside>
+<div id="tip" hidden></div>
+<div id="menu" class="menu" hidden></div>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

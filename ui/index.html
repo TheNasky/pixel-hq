@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Pixel HQ</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'">
+<link rel="stylesheet" href="style.css"></head>
+<body>
+<header>
+  <div class="top">
+    <img src="../assets/app.png" class="logo"><b>Pixel HQ</b>
+    <span id="tunnel" class="tunnel"></span>
+    <span class="grow"></span>
+    <button id="test" title="Send a test notification">Test</button>
+    <button id="settingsBtn" title="Notification settings">⚙</button>
+    <button id="copy" title="Copy the URL to add as a custom connector in a Claude account">Copy connector URL</button>
+  </div>
+  <div id="settings" class="settings hidden">
+    <label>Notifications <select id="style"><option value="custom">Pixel HQ popups</option><option value="windows">Windows notifications</option></select></label>
+    <label>Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+    <button id="hear">▶ Hear sounds</button>
+    <div id="legend"></div>
+  </div>
+  <div id="login" class="login hidden"><span id="loginText"></span> <button id="loginBtn">Log in to Cloudflare</button></div>
+  <nav>
+    <button data-tab="needs" class="on">Needs me <span id="c-needs"></span></button>
+    <button data-tab="working">Working <span id="c-working"></span></button>
+    <button data-tab="done">Done</button>
+    <button data-tab="feed">Feed</button>
+    <span class="grow"></span>
+    <select id="lane"><option value="">All projects</option></select>
+  </nav>
+</header>
+<main id="list"></main>
+<script src="icons.js"></script>
+<script src="sound.js"></script>
+<script src="app.js"></script>
+</body></html>

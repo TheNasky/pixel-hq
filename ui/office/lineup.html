@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Pixel HQ · character sheet</title>
+<style>
+body{background:#22202b;color:#e9e8f0;font:12px "Segoe UI",system-ui,sans-serif;margin:18px}
+canvas{image-rendering:pixelated;display:block}
+h2{font-size:13px;margin:18px 0 8px;color:#b9b6cc;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.row{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:6px}
+.c{text-align:center;font-size:11px;color:#c9c6da;line-height:1.25}
+.c small{display:block;color:#8a87a0;font-size:10px}
+.grp{display:flex;gap:2px;align-items:flex-end;justify-content:center}
+</style></head>
+<body>
+<div id="root"></div>
+<script type="module">
+import { makeLook, meLook, sprite, UNIFORMS, MODELS, hash, rng, SW, SH } from './js/chibi.js';
+const q = new URLSearchParams(location.search), view = q.get('view') || 'lineup', S = Number(q.get('s')) || 3;
+const root = document.getElementById('root');
+const h2 = (t) => { const e = document.createElement('h2'); e.textContent = t; root.appendChild(e); };
+const row = () => { const e = document.createElement('div'); e.className = 'row'; root.appendChild(e); return e; };
+const cv = (look, pose = 'stand', frame = 0, expr = 'normal', s = S, flip = false) => {
+  const c = document.createElement('canvas'); c.width = SW; c.height = SH; c.style.width = SW * s + 'px'; c.style.height = SH * s + 'px';
+  const x = c.getContext('2d'), sp = sprite(look, pose, frame, expr);
+  if (flip) { x.translate(SW, 0); x.scale(-1, 1); }
+  x.drawImage(sp.body, 0, 0); if (sp.front) x.drawImage(sp.front, 0, 0);
+  return c;
+};
+const cell = (parent, label, sub, ...canvases) => { const d = document.createElement('div'); d.className = 'c'; const g = document.createElement('div'); g.className = 'grp'; canvases.forEach((c) => g.appendChild(c)); d.appendChild(g); d.append(label); if (sub) { const s = document.createElement('small'); s.textContent = sub; d.appendChild(s); } parent.appendChild(d); };
+const roles = Object.keys(UNIFORMS);
+const genes = (seed, ext = true) => { const r = rng(hash('g' + seed)); const g = { skin: Math.floor(r() * 6), hair: Math.floor(r() * (ext ? 16 : 12)), style: Math.floor(r() * (ext ? 20 : 11)), extra: r() < 0.22 ? 1 : r() < 0.3 ? 3 : r() < 0.36 ? 2 : 0, acc: Math.floor(r() * 8), eyes: Math.floor(r() * 5), top: Math.floor(r() * 14), kind: Math.floor(r() * 5) }; if (ext) { const a = r(); g.age = a < 0.2 ? 0 : a < 0.8 ? 1 : 2; const b = r(); g.beard = b < 0.68 ? 0 : b < 0.8 ? 1 : b < 0.89 ? 2 : 3; g.build = Math.floor(r() * 3); } else if (g.extra === 3) g.extra = 0; return g; };
+const person = (seed, role, ext = true) => ({ role, genes: genes(seed, ext), since: Date.now() });
+const mk = (seed, role, rank, ext = true) => makeLook('L' + seed, { person: person(seed, role, ext), rank });
+const R = (model, band, o = {}) => ({ model, band, robot: false, vip: false, ...o });
+
+if (view === 'lineup') {
+  const pick = ['engineer', 'art', 'qa', 'ui', 'tech', 'gameplay', 'producer', 'level'];
+  for (const model of ['opus', 'fable']) {
+    h2(`${MODELS[model].name}: staff (medium) · senior (high) · expert (xhigh / max)`);
+    const r = row();
+    pick.forEach((role, i) => { const seed = model + role; cell(r, role, 'staff · senior · expert', ...['staff', 'senior', 'expert'].map((b) => cv(mk(seed, role, R(model, b)), 'stand', 0, b === 'expert' ? 'happy' : 'normal'))); });
+  }
+  h2('Juniors: Opus low, Sonnet, Haiku (cat-ear hoodies in the role colour, ears lined in the model colour)');
+  let r = row();
+  [['opus', 'engineer'], ['opus', 'art'], ['sonnet', 'qa'], ['sonnet', 'gameplay'], ['sonnet', 'lore'], ['haiku', 'animation'], ['haiku', 'devops'], ['haiku', 'design'], ['sonnet', 'modeling'], ['haiku', 'research']].forEach(([m, role], i) => { const l = mk('kid' + i, role, R(m, 'junior')); cell(r, `${MODELS[m].name} junior`, role, cv(l, 'stand', 0, 'happy'), cv(l, 'walkS', 1), cv(l, 'back')); });
+  h2('Robots (Ultracode): role-colour shoulders, model-colour antenna, eyes and badge, pips for the band');
+  r = row();
+  [['opus', 'staff', 'engineer'], ['fable', 'staff', 'art'], ['opus', 'senior', 'devops'], ['fable', 'expert', 'gameplay'], ['opus', 'expert', 'tech'], ['sonnet', 'junior', 'qa'], ['haiku', 'junior', 'animation']].forEach(([m, b, role], i) => { const l = mk('bot' + i, role, R(m, b, { robot: true })); cell(r, `${MODELS[m].name} ${b}`, role, cv(l, 'stand', 0, i % 2 ? 'happy' : 'normal'), cv(l, 'walkS', 1), cv(l, 'back')); });
+  h2('VIP: a small gold accent (epaulettes, a bell on juniors, a gold brow on robots)');
+  r = row();
+  [['opus', 'staff', 'engineer', 0], ['fable', 'senior', 'art', 0], ['fable', 'expert', 'producer', 0], ['opus', 'expert', 'research', 0], ['sonnet', 'junior', 'qa', 0], ['fable', 'staff', 'devops', 1]].forEach(([m, b, role, bot], i) => { const l = mk('vip' + i, role, R(m, b, { vip: true, robot: !!bot })); cell(r, `${MODELS[m].name} ${b} · VIP`, role, cv(l, 'stand', 0, 'happy'), cv(l, 'walkS', 0), cv(l, 'back')); });
+  h2('At the desk: working, a question, something to show, stuck, asleep');
+  r = row();
+  [['opus', 'staff', 'engineer', 0], ['fable', 'senior', 'ui', 0], ['fable', 'expert', 'design', 0], ['sonnet', 'junior', 'art', 0], ['opus', 'expert', 'tech', 1], ['haiku', 'junior', 'gameplay', 0]].forEach(([m, b, role, bot], i) => { const l = mk('desk' + i, role, R(m, b, { robot: !!bot })); cell(r, `${MODELS[m].name} ${b}${bot ? ' robot' : ''}`, role, cv(l, 'type', 1), cv(l, 'raise', 0, 'open'), cv(l, 'hold', 0, 'happy'), cv(l, 'think', 0, 'frown'), cv(l, 'sip', 1, 'closed')); });
+}
+if (view === 'roles') {
+  // Every role's outfit by job family: standing (front, profile, back), seated behind a desk, then the ranks on top.
+  const FAM = [['Engineers: work coveralls', ['engineer', 'gameplay', 'devops']], ['Designers and artists', ['art', 'ui', 'design', 'animation', 'modeling', 'tech', 'level']], ['Researchers: lab coats', ['research', 'qa']], ['Lore, sound, production', ['lore', 'audio', 'producer']]];
+  const desk = (look, pose, f = 0, expr = 'normal') => {
+    const c = document.createElement('canvas'); c.width = SW; c.height = 46; c.style.width = SW * S + 'px'; c.style.height = 46 * S + 'px';
+    const x = c.getContext('2d'), sp = sprite(look, pose, f, expr);
+    x.drawImage(sp.body, 0, 0);
+    x.fillStyle = '#b08458'; x.fillRect(0, 40, SW, 6); x.fillStyle = '#d2a673'; x.fillRect(0, 40, SW, 2); x.fillStyle = '#231b2b'; x.fillRect(0, 39, SW, 1);
+    if (sp.front) x.drawImage(sp.front, 0, 0);
+    return c;
+  };
+  const models = ['opus', 'fable', 'sonnet', 'haiku'];
+  let n = 0;
+  for (const [name, list] of FAM) {
+    h2(name);
+    const r = row();
+    for (const role of list) { const l = mk('role' + role, role, R(models[n++ % 2], 'staff')); cell(r, role, 'front · profile · back · at the desk', cv(l, 'stand'), cv(l, 'walkS', 1), cv(l, 'back'), desk(l, 'type', 1), desk(l, 'think', 0, 'frown')); }
+  }
+  h2('No rank layer (plain outfit), then senior · expert · junior · robot on top');
+  const r = row();
+  for (const role of roles) { const p = person('role' + role, role); cell(r, role, 'plain · senior · expert · junior · robot', cv(makeLook('Lrole' + role, { person: p })), ...['senior', 'expert', 'junior'].map((b) => cv(mk('role' + role, role, R(b === 'junior' ? 'sonnet' : 'fable', b)))), cv(mk('role' + role, role, R('opus', 'staff', { robot: true })))); }
+  h2('Walking toward you');
+  const r2 = row();
+  for (const role of roles) { const l = mk('role' + role, role, R('opus', 'staff')); cell(r2, role, '', ...[0, 1, 2, 3].map((f) => cv(l, 'walkF', f, 'normal', 2))); }
+}
+if (view === 'zoom') {
+  // Close-ups for checking the pixels: ?view=zoom&s=6&roles=art,ui&rank=staff|none&poses=couch,sleep
+  const list = q.get('roles') ? q.get('roles').split(',') : roles, band = q.get('rank') || 'staff';
+  const r = row();
+  for (const role of list) {
+    const l = band === 'none' ? makeLook('Lrole' + role, { person: person('role' + role, role) }) : mk('role' + role, role, R(q.get('model') || 'opus', band));
+    const d = document.createElement('canvas'); d.width = SW; d.height = SH; d.style.width = SW * S + 'px'; d.style.height = SH * S + 'px';
+    const x = d.getContext('2d'), sp = sprite(l, 'type', 1, 'normal'); x.drawImage(sp.body, 0, 0); x.fillStyle = '#b08458'; x.fillRect(0, 40, SW, 18); x.fillStyle = '#231b2b'; x.fillRect(0, 39, SW, 1); if (sp.front) x.drawImage(sp.front, 0, 0);
+    if (q.get('poses')) cell(r, role, q.get('poses'), ...q.get('poses').split(',').map((p) => cv(l, p, 1)));
+    else cell(r, role, '', cv(l, 'stand'), cv(l, 'walkS', 1), cv(l, 'back'), d);
+  }
+}
+if (view === 'cast') {
+  h2('Thirty of the cast');
+  let r = row();
+  const bands = ['staff', 'staff', 'staff', 'staff', 'senior', 'senior', 'expert', 'expert', 'junior'];
+  const off = Number(q.get('o')) || 0;
+  for (let i = off; i < off + 30; i++) {
+    const rr = rng(hash('c' + i)), role = roles[Math.floor(rr() * roles.length)], band = bands[Math.floor(rr() * bands.length)];
+    const model = band === 'junior' ? ['sonnet', 'haiku', 'opus'][Math.floor(rr() * 3)] : rr() < 0.6 ? 'opus' : 'fable';
+    const l = mk('cast' + i, role, R(model, band, { robot: rr() < 0.07, vip: rr() < 0.1 }));
+    cell(r, `${MODELS[model].name} ${band}`, role, cv(l, 'stand', 0, i % 3 ? 'normal' : 'happy'));
+    if (i - off === 14) r = row();
+  }
+  h2('Every hairstyle, three ages, beards and builds');
+  r = row();
+  for (let st = 0; st < 20; st++) { const p = person('h' + st, null); p.genes.style = st; p.genes.age = 1; p.genes.beard = 0; p.genes.build = 1; p.genes.extra = 0; const l = makeLook('hs' + st, { person: p }); cell(r, l.style, '', cv(l, 'stand'), cv(l, 'walkS', 1), cv(l, 'back')); }
+  r = row();
+  for (let i = 0; i < 12; i++) { const p = person('ab' + i, null); p.genes.age = 2; p.genes.beard = i % 4; p.genes.build = i % 3; const l = makeLook('ab' + i, { person: p }); cell(r, `grey · ${['none', 'stubble', 'moustache', 'beard'][i % 4]}`, ['slim', 'medium', 'broad'][i % 3], cv(l, 'stand'), cv(l, 'walkS', 1)); }
+}
+if (view === 'boss') {
+  const me = q.get('me') ? JSON.parse(q.get('me')) : { style: 10, hair: 1, skin: 1, top: 9, kind: 1, extra: 0, acc: 3 };
+  for (const [name, c] of [['The Boss (you): prefs.me, with the crown and gold epaulettes', me], ['Another look', { style: 2, hair: 6, skin: 3, top: 6, kind: 3, extra: 1, acc: 0 }]]) {
+    h2(name);
+    const l = meLook({ me: c });
+    for (const [lab, pose, flip] of [['walking toward you', 'walkF'], ['walking right', 'walkS'], ['walking left', 'walkS', true], ['walking away', 'walkB']]) {
+      const r = row();
+      cell(r, lab, '', ...[0, 1, 2, 3].map((f) => cv(l, pose, f, 'normal', 4, flip)));
+    }
+  }
+  h2('Beside the staff (same scale): the Project Manager, an expert, a staffer, a junior');
+  const r = row();
+  cell(r, 'Boss', '', cv(meLook({ me }), 'stand', 0, 'happy', 4));
+  cell(r, 'Project Manager', 'Fable', cv(makeLook('boss:x', { boss: true, rank: R('fable', 'expert') }), 'stand', 0, 'normal', 4));
+  cell(r, 'expert', '', cv(mk('pe', 'engineer', R('opus', 'expert')), 'stand', 0, 'normal', 4));
+  cell(r, 'staff', '', cv(mk('ps', 'art', R('opus', 'staff')), 'stand', 0, 'normal', 4));
+  cell(r, 'junior', '', cv(mk('pj', 'qa', R('sonnet', 'junior')), 'stand', 0, 'happy', 4));
+}
+if (view === 'regress') {
+  // Nobody already on the floor may change: old genes with no rank must draw exactly as the previous art did.
+  // Needs a copy of the previous chibi.js saved as js/_chibi_v8.js (not kept in the repo).
+  const old = await import('./js/_chibi_v8.js').catch(() => null);
+  if (!old) { root.textContent = 'Put the previous chibi.js at js/_chibi_v8.js to run this check.'; throw new Error('no baseline'); }
+  const poses = ['type', 'raise', 'hold', 'think', 'sleep', 'phone', 'cheer', 'rest', 'sip', 'read', 'slump', 'chat', 'idle', 'couch', 'couchRead', 'stand', 'standMug', 'paddle', 'wave', 'back', 'arcade', 'backSit', 'walkF', 'walkB', 'walkS'];
+  let n = 0, bad = 0; const badList = [];
+  const same = (a, b) => { if (!a && !b) return true; if (!a || !b) return false; const da = a.getContext('2d').getImageData(0, 0, SW, SH).data, db = b.getContext('2d').getImageData(0, 0, SW, SH).data; for (let i = 0; i < da.length; i++) if (da[i] !== db[i]) return false; return true; };
+  const cmp = (a, b, tag) => { for (const p of poses) for (const [f, e] of [[0, 'normal'], [1, 'happy'], [3, 'normal']]) { n++; const x = sprite(a, p, f, e), y = old.sprite(b, p, f, e); if (!same(x.body, y.body) || !same(x.front, y.front)) { bad++; if (badList.length < 12) badList.push(`${tag} ${p} ${f} ${e}`); } } };
+  for (let i = 0; i < (Number(q.get('n')) || 15); i++) {
+    const role = i % 4 === 3 ? 'nope' : roles[i % roles.length], p = person('reg' + i, role, false);
+    if (i % 7 === 0) p.custom = { style: i % 11, hair: i % 12, top: i % 14, extra: i % 3 };
+    if (i % 5 === 0) p.since = Date.now() - 9 * 864e5;
+    cmp(makeLook('r' + i, { person: p }), old.makeLook('r' + i, { person: p }), 'person' + i);
+    cmp(makeLook('plain' + i), old.makeLook('plain' + i), 'plain' + i);
+    cmp(makeLook('boss:' + i, { boss: true }), old.makeLook('boss:' + i, { boss: true }), 'boss' + i);
+  }
+  const out = document.createElement('pre'); out.id = 'regress'; out.textContent = `compared ${n} sprites, ${bad} differ\n${badList.join('\n')}`; root.appendChild(out);
+}
+if (view === 'directory') {
+  // The directory on made-up people: both endpoints are stubbed here, nothing reaches the server.
+  const NAMES = ['Mira', 'Tobias', 'Ines', 'Kai', 'Nadia', 'Bruno', 'Lena', 'Omar', 'Greta', 'Hugo', 'Sofia', 'Ravi', 'Elsa', 'Mateo', 'Yuki', 'Felix', 'Amara', 'Lucas', 'Noor', 'Iker', 'Clara', 'Diego', 'Hana', 'Otto', 'Leila', 'Rafael', 'Freya', 'Tomas', 'Aiko', 'Simon', 'Zara', 'Emil', 'Paloma', 'Arjun', 'Vera', 'Nico', 'Maya', 'Lars', 'Selin', 'Joaquin', 'Ada', 'Milo', 'Rosa', 'Theo', 'Ayla', 'Bastian', 'Lucia', 'Kofi', 'Ingrid', 'Pablo', 'Mei', 'Anton', 'Dalia', 'Santiago', 'Wren', 'Iris'];
+  const BIOS = ['Ex-barista. Refactors when nervous.', 'Names every variable after a bird.', 'Has never lost a rubber duck debate.', 'Draws in the margins of every spec.', 'Believes every bug is a feature in hiding.', 'Brings a plant to every stand-up.', 'Collects keyboards, uses one.', 'Whistles while the tests run.', 'Writes commit messages as haiku.', 'Once shipped on a Friday. Never again.'];
+  const QK = ['coffee', 'arcade', 'pingpong', 'read', 'chat', 'nap', 'snack', 'phone'], FL = ['Starlight RPG', 'Web shop', 'Tools', 'Mobile app'];
+  const bands = ['staff', 'staff', 'staff', 'staff', 'staff', 'senior', 'senior', 'expert', 'expert', 'junior'];
+  const cast = [];
+  for (let i = 0; i < 168; i++) {
+    const rr = rng(hash('dir' + i)), role = roles[Math.floor(rr() * roles.length)], band = bands[Math.floor(rr() * bands.length)];
+    const model = band === 'junior' ? ['sonnet', 'haiku', 'opus'][Math.floor(rr() * 3)] : rr() < 0.6 ? 'opus' : 'fable';
+    const st = rr(), status = st < 0.2 ? 'working' : st < 0.5 ? 'idle' : 'free';
+    cast.push({ id: 'p' + String(i).padStart(3, '0'), name: NAMES[i % NAMES.length] + (i >= NAMES.length ? ' ' + ['II', 'III'][Math.floor(i / NAMES.length) - 1] : ''), role, genes: genes('dir' + i), bio: BIOS[Math.floor(rr() * BIOS.length)], quirk: QK[Math.floor(rr() * QK.length)],
+      tier: { model, band }, jobs: Math.floor(rr() * 14), vip: rr() < 0.08, robot: rr() < 0.06, since: Date.now() - Math.floor(rr() * 40) * 864e5, status, floor: status === 'working' ? FL[Math.floor(rr() * FL.length)] : '' });
+  }
+  const real = window.fetch.bind(window);
+  window.posted = [];
+  window.fetch = (url, o) => {
+    if (String(url).startsWith('/office/cast/edit')) { window.posted.push(JSON.parse(o.body)); return Promise.resolve(new Response('{"ok":true}', { status: 200 })); }
+    if (String(url).startsWith('/office/cast')) return Promise.resolve(new Response(JSON.stringify({ cast }), { status: 200 }));
+    return real(url, o);
+  };
+  window.hq = { model: { prefs: { me: { style: 10, hair: 1, skin: 1, top: 9, kind: 1, extra: 0, acc: 3 } }, accounts: [] } };
+  document.body.style.margin = '0';
+  const { openCast } = await import('./js/cast.js');
+  window.dir = await openCast();
+  if (q.get('open')) { document.querySelector(`.cd-tile[data-id="${q.get('open')}"]`).click(); if (q.get('edit')) document.querySelector('.cd-edit').open = true; }
+  if (q.get('legend')) document.querySelector('[data-legend]').click();
+}
+document.title = 'ready';
+</script>
+</body></html>

@@ -1,0 +1,54 @@
+:root { --bg:#0a0a0a; --card:#151515; --line:#2a2a2a; --txt:#ececec; --dim:#9a9a9a; --btn:#1c1c1c; --btnh:#242424; --green:#22c55e; --teal:#2dd4bf; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--txt); font:14px "Segoe UI", system-ui, sans-serif; }
+header { position:sticky; top:0; background:var(--bg); border-bottom:1px solid var(--line); box-shadow:0 1px 0 #22c55e33; z-index:2; }
+.top, nav { display:flex; align-items:center; gap:8px; padding:8px 12px; }
+.logo { width:22px; height:22px; }
+.grow { flex:1; }
+button, select { background:var(--btn); color:var(--txt); border:1px solid var(--line); border-radius:6px; padding:4px 9px; font:inherit; font-size:12px; cursor:pointer; }
+button:hover { background:var(--btnh); border-color:#3a3a3a; }
+button.primary { background:transparent; border-color:#22c55e; color:#4ade80; } button.primary:hover { background:#22c55e1a; }
+nav button { border:none; background:none; color:var(--dim); font-size:13px; padding:6px 8px; border-radius:6px; }
+nav button.on { color:var(--txt); background:var(--btn); box-shadow:inset 0 -2px 0 var(--green); }
+nav button span:not(:empty) { background:#16a34a; color:#fff; border-radius:9px; padding:0 6px; font-size:11px; margin-left:3px; }
+.tunnel { font-size:11px; color:var(--dim); }
+.tunnel::before { content:'●'; margin-right:4px; color:#f59e0b; }
+.tunnel.online::before { color:#22c55e; } .tunnel.error::before, .tunnel.needs-login::before { color:#ef4444; }
+.login { padding:6px 12px 10px; color:#fca5a5; font-size:12px; }
+main { padding:10px 12px 40px; }
+h3 { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:16px 2px 6px; }
+.card { display:flex; gap:10px; background:var(--card); border-radius:10px; padding:10px 12px; margin-bottom:8px; border:1px solid var(--line); border-left:4px solid #22c55e; }
+.card.size-big { padding:14px 14px; border-left-width:8px; }
+.card.size-big .title { font-size:16px; }
+.card.size-small { padding:6px 10px; }
+.card.size-small .detail { display:none; }
+.card.imp-critical { box-shadow:0 0 0 1px #ef444466; }
+.card.imp-low { opacity:.75; }
+.card.focus { outline:2px solid var(--teal); }
+.card .k { flex:none; margin-top:2px; line-height:0; }
+.body { flex:1; min-width:0; }
+.title { font-weight:600; }
+.meta { font-size:11.5px; color:var(--dim); margin-top:2px; display:flex; flex-wrap:wrap; gap:4px 8px; }
+.chip { background:#0a0a0a; border-radius:4px; padding:0 5px; }
+.chip.imp-critical { background:#7f1d1d; color:#fecaca; } .chip.imp-high { background:#78350f; color:#fde68a; }
+.chip.model { background:#0f3b36; color:#99f6e4; }
+.age.old { color:#fca5a5; font-weight:600; }
+.detail { margin-top:5px; color:#d4d4d4; white-space:pre-wrap; word-break:break-word; }
+.acts { margin-top:7px; display:flex; gap:6px; flex-wrap:wrap; }
+.acts button { font-size:11px; padding:2px 8px; }
+.empty { color:var(--dim); text-align:center; margin-top:60px; }
+.feed { font-size:12.5px; border-bottom:1px solid #1c1c1c; padding:6px 2px; display:flex; gap:8px; }
+.feed time { color:var(--dim); flex:none; width:92px; } .feed .p { color:#5eead4; }
+h3 { color:#2dd4bf; }
+.settings { display:flex; flex-wrap:wrap; align-items:center; gap:10px 16px; padding:6px 12px 10px; font-size:12px; color:var(--dim); }
+.settings label { display:flex; align-items:center; gap:6px; }
+.settings input[type=range] { accent-color:var(--green); width:110px; }
+::-webkit-scrollbar { width:10px; } ::-webkit-scrollbar-thumb { background:#2a2a2a; border-radius:5px; } ::-webkit-scrollbar-track { background:transparent; }
+.hidden { display:none !important; }
+#legend { flex-basis:100%; }
+.legend { display:flex; flex-direction:column; gap:6px; font-size:11.5px; }
+.legend div { display:flex; flex-wrap:wrap; gap:6px 14px; }
+.legend span { display:flex; align-items:center; gap:5px; }
+.legend i { width:11px; height:11px; border-radius:50%; display:inline-block; }
+.card.focus { animation:flash 1.6s ease-out 1; }
+@keyframes flash { 0% { box-shadow:0 0 0 3px #2dd4bf99; } 100% { box-shadow:0 0 0 0 #2dd4bf00; } }

@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Pixel HQ · sprite sheet</title>
+<style>body{background:#3a3046;color:#ddd;font:12px system-ui;margin:16px} canvas{image-rendering:pixelated;display:block} .row{display:flex;gap:6px;align-items:flex-end;margin-bottom:10px;flex-wrap:wrap} .c{text-align:center;font-size:10px}</style></head>
+<body>
+<div id="root"></div>
+<script type="module">
+import { makeLook, sprite, drawBubble, SPR_W, SPR_H } from './js/sprites.js';
+const poses = [['work',0,'normal'],['work',1,'normal'],['workPeek',0,'normal'],['raise',0,'open'],['hold',0,'happy'],['stretch',0,'happy'],['stretch',1,'happy'],['sleep',0,'closed'],['phone',0,'down'],['toss',0,'up'],['sitSide',0,'normal'],['sit',0,'normal'],['mug',0,'normal'],['sip',0,'closed'],['read',0,'down'],['chat',1,'happy'],['think',0,'up'],['type',0,'normal'],['backSit',0,'normal'],['stand',0,'normal'],['standMug',0,'normal'],['walkD',0,'normal'],['walkD',2,'normal'],['walkU',0,'normal'],['walkR',0,'normal'],['walkR',1,'normal'],['walkL',2,'normal'],['arcade',0,'normal'],['pongR',0,'normal'],['pongL',1,'normal']];
+const ids = (new URLSearchParams(location.search).get('ids') || 'a1,b2,c3,d4,e5,f6,g7,h8,i9,j10').split(',');
+const root = document.getElementById('root');
+const S = Number(new URLSearchParams(location.search).get('s')) || 4;
+for (const [i, id] of ids.entries()) {
+  const look = makeLook(id, { boss: i === 0 });
+  const row = document.createElement('div'); row.className = 'row';
+  row.innerHTML = `<div style="width:90px">${id}<br>${look.style} · ${look.top}<br>${look.accessory}${look.boss ? ' · boss' : ''}</div>`;
+  for (const [pose, frame, expr] of poses) {
+    const c = document.createElement('canvas'); c.width = SPR_W; c.height = SPR_H; c.style.width = SPR_W * S + 'px'; c.style.height = SPR_H * S + 'px';
+    c.getContext('2d').drawImage(sprite(look, pose, frame, expr), 0, 0);
+    const d = document.createElement('div'); d.className = 'c'; d.appendChild(c); d.append(pose + (frame ? frame : '')); row.appendChild(d);
+  }
+  root.appendChild(row);
+}
+const b = document.createElement('canvas'); b.width = 80; b.height = 24; b.style.width = 80 * S + 'px'; b.style.height = 24 * S + 'px';
+const bx = b.getContext('2d');
+['question','stuck','review','done'].forEach((k, i) => drawBubble(bx, k, 10 + i * 19, 20, 0.3));
+root.appendChild(b);
+</script>
+</body></html>
